@@ -6,7 +6,7 @@
 <title>The Bathkeeper's Aqueduct</title>
 <meta name="description" content="A 3D Roman bathhouse channel-routing puzzle. Turn the carved stones, carry the spring to every basin with no leaks, then open the sluice.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=0.3.0">
+<link rel="stylesheet" href="style.css?v=0.4.0">
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
 </script>
@@ -60,7 +60,7 @@
       <span id="continue-label">Enter the baths</span>
     </button>
     <div id="bath-cards" aria-label="Choose a bath"></div>
-    <div id="menu-systems" aria-label="Sealed bath rules"></div>
+    <div id="menu-systems" aria-label="Bound bath rules"></div>
     <div class="menu-row">
       <button id="btn-howto" class="chip-btn">How to keep the baths</button>
       <button id="btn-settings" class="chip-btn">Settings</button>
@@ -77,7 +77,7 @@
       <li><b>Water shows the truth.</b> Reached channels run teal; an open mouth facing a blank wall sprays. The stones never lie, and the answer is never shown.</li>
       <li><b>Open the sluice</b> (<kbd>Enter</kbd>) when every basin is reached and nothing sprays. A failed sluice names the fault and costs nothing — keep turning while turns remain.</li>
       <li><b>Rank</b> is laurelled by turns to spare against par: S at par, A one over, B beyond. <kbd>R</kbd> surveys again free, <kbd>P</kbd> pauses, <kbd>M</kbd> mutes.</li>
-      <li>The sealed <b>?</b> rules — pressure, sediment, the overflow drain — bind the deeper baths in time.</li>
+      <li><b>Deeper baths bind rules</b>, named on the plaque: <b>pressure</b> — flow weakens with distance, a far basin needs the short route; <b>sediment</b> — a stone turned too often silts fast and locks; <b>the overflow drain</b> — every tee's stray port must face a drain cap, or the hall floods.</li>
     </ul>
     <button id="btn-howto-close" class="chip-btn">Back</button>
   </div>
@@ -121,6 +121,6 @@
   </div>
 </section>
 
-<script type="module" src="game.js?v=0.3.0"></script>
+<script type="module" src="game.js?v=0.4.0"></script>
 </body>
 </html>

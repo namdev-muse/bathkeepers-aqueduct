@@ -1,9 +1,9 @@
-// The Bathkeeper's Aqueduct v0.3.0 — Roman thermae at dusk.
+// The Bathkeeper's Aqueduct v0.4.0 — Roman thermae at dusk.
 // Turn the carved channel stones, carry the spring to every basin
 // with no leaks, then open the sluice. The sim lives in physics.js;
 // this file is the bathhouse: stone, bronze, mosaic and steam.
 import * as THREE from 'three';
-import * as P from './physics.js?v=0.3.0';
+import * as P from './physics.js?v=0.4.0';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -602,6 +602,18 @@ function buildBoard(level) {
           rotor.add(blob);
         }
       } else {
+        // sediment crust: hidden until the stone has been turned
+        // in a sediment-bound bath; creeps in as turns are spent
+        const silt = new THREE.Mesh(
+          new THREE.CylinderGeometry(TILE * 0.46, TILE * 0.5, 0.05, 18),
+          new THREE.MeshStandardMaterial({
+            color: 0x9a7b4f, roughness: 1, transparent: true, opacity: 0,
+          }),
+        );
+        silt.position.y = 0.27;
+        silt.visible = false;
+        rotor.add(silt);
+        view.silt = silt;
         // bronze turning ring: grab me
         const ring = new THREE.Mesh(new THREE.TorusGeometry(0.47, 0.045, 9, 32), MAT.bronze);
         ring.rotation.x = Math.PI / 2;
@@ -657,7 +669,15 @@ function refreshSpray(ev) {
   activeLeaks = [];
   if (!current) return;
   const { level } = current;
-  for (const leak of ev.leaks.slice(0, SPRAY_MAX)) {
+  for (const flood of ev.floods.slice(0, SPRAY_MAX)) {
+    const t = level.tiles[flood.tile];
+    const p = cellPos(level, t.x, t.y);
+    activeLeaks.push({
+      origin: new THREE.Vector3(p.x, 0.4, p.z),
+      dir: new THREE.Vector3(0, 0, 0),
+    });
+  }
+  for (const leak of ev.leaks.slice(0, SPRAY_MAX - activeLeaks.length)) {
     if (leak.tile < 0) {
       const p = cellPos(level, level.spring.x, level.spring.y);
       activeLeaks.push({ origin: new THREE.Vector3(p.x - TILE * 0.62, 0.42, p.z), dir: DIR_VEC[3].clone() });
@@ -730,16 +750,30 @@ function toast(message, ms = 3400) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => el.classList.add('hidden'), ms);
 }
+function systemBound(sys, level) {
+  return sys.id === 'overflow' ? level.rules.overflow : level.rules[sys.id] !== null;
+}
 function systemChips(container, level) {
   container.innerHTML = '';
   for (const sys of P.SYSTEMS) {
-    const bound = level
-      ? (sys.id === 'overflow' ? level.rules.overflow : level.rules[sys.id] !== null)
-      : false;
+    const bound = level ? systemBound(sys, level) : false;
     const chip = document.createElement('span');
     chip.className = 'system-chip' + (bound ? ' bound' : '');
-    chip.title = bound ? sys.blurb : 'Sealed — this rule binds the deeper baths.';
-    chip.innerHTML = `<span class="seal">${bound ? '&#10003;' : '?'}</span>${bound ? sys.name : 'Sealed rule'}`;
+    let label;
+    if (level) {
+      // plaque: name the bound rule and its measure; unbound stays sealed
+      const measure = sys.id === 'pressure' ? ` \u00b7 ${level.rules.pressure} stones`
+        : sys.id === 'sediment' ? ` \u00b7 ${level.rules.sediment} turns` : '';
+      label = bound ? sys.name + measure : 'Sealed rule';
+      chip.title = bound ? sys.blurb : 'Sealed \u2014 this rule binds the deeper baths.';
+    } else {
+      // menu: the rules are unsealed now; say where each first binds
+      const first = P.LEVELS.find((lv) => systemBound(sys, lv));
+      label = `${sys.name} \u00b7 from Bath ${ROMAN[first.n - 1]}`;
+      chip.className = 'system-chip bound';
+      chip.title = sys.blurb;
+    }
+    chip.innerHTML = `<span class="seal">${bound || !level ? '&#10003;' : '?'}</span>${label}`;
     container.appendChild(chip);
   }
 }
@@ -760,8 +794,27 @@ function readoutFor(index) {
   const kind = { straight: 'straight channel', elbow: 'elbow channel', tee: 'tee channel', cross: 'cross channel', cap: 'drain cap', basin: 'bath basin' }[t.type];
   const ev = P.evaluate(current.state);
   const reached = ev.reached.has(index);
-  const tag = t.type === 'basin' ? (reached ? ' · filling' : ' · dry')
-    : t.fixed ? ' · mortared' : ' · turnable';
+  let tag;
+  if (t.type === 'basin') {
+    const basin = ev.basins.find((b) => b.tile === index);
+    tag = basin.status === 'filled' ? ' \u00b7 filling'
+      : basin.status === 'weak' ? ' \u00b7 too weak to fill \u2014 shorten the route'
+        : ' \u00b7 dry';
+  } else if (t.fixed) {
+    tag = ' \u00b7 mortared';
+  } else {
+    tag = ' \u00b7 turnable';
+    const sed = current.level.rules.sediment;
+    if (sed !== null) {
+      const turns = current.state.turnCounts[index];
+      if (turns >= sed) tag = ' \u00b7 silted fast and locked';
+      else if (turns === sed - 1) tag += ' \u00b7 one more turn silts it fast';
+      else if (turns > 0) tag += ` \u00b7 turned ${turns} of ${sed}`;
+    }
+  }
+  if (ev.floods.some((f) => f.tile === index)) {
+    tag += ' \u00b7 stray port wants a drain \u2014 it will flood';
+  }
   const el = $('readout');
   el.textContent = `${t.name} — ${kind}${tag}`;
   el.classList.remove('hidden');
@@ -772,6 +825,18 @@ function refreshWater() {
   tileViews.forEach((view, i) => {
     const reached = ev.reached.has(i);
     view.waterArms.forEach((arm) => { arm.visible = reached; });
+    if (view.silt) {
+      // sediment crust creeps over a stone as its turns are spent
+      const sed = current.level.rules.sediment;
+      const turns = current.state.turnCounts[i];
+      view.silt.visible = sed !== null && turns > 0;
+      if (view.silt.visible) {
+        const k = Math.min(1, turns / sed);
+        view.silt.material.opacity = 0.25 + 0.55 * k;
+        const sc = 0.45 + 0.55 * k;
+        view.silt.scale.set(sc, 1, sc);
+      }
+    }
     if (view.basinWater) {
       const basin = ev.basins.find((b) => b.tile === i);
       const filled = basin && basin.status === 'filled';
@@ -1184,6 +1249,8 @@ window.__bathkeeper = {
       won: current ? current.state.won : false,
       rank: current ? current.state.rank : null,
       leaks: ev ? ev.leaks.length : 0,
+      floods: ev ? ev.floods.length : 0,
+      rules: current ? { ...current.level.rules } : null,
       basins: ev ? ev.basins.map((b) => b.status) : [],
       rots: current ? [...current.state.rots] : [],
       settings: { ...settings },

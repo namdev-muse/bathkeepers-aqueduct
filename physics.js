@@ -1,4 +1,4 @@
-// The Bathkeeper's Aqueduct v0.3.0 — pure deterministic sim.
+// The Bathkeeper's Aqueduct v0.4.0 — pure deterministic sim.
 // Turn the carved channel stones, carry the spring water to every
 // bath basin with no leaks, then open the sluice. No DOM and no randomness in the sim: the browser animates, this file decides.
 //
@@ -6,7 +6,8 @@
 // rotation 0 are listed in BASE_PORTS; turning clockwise adds 1
 // (mod 4) to every port direction.
 //
-// Depth systems (seeded at M1, bound into baths VII-XII at M4):
+// Depth systems (seeded at M1, unsealed and bound into baths
+// VII-XII at M4, each taught alone then combined):
 //  - pressure: flow weakens with path length; a basin reached
 //    beyond `rules.pressure` steps stays dry (too weak to fill).
 //  - sediment: a stone turned `rules.sediment` times silts up and
@@ -16,7 +17,7 @@
 // They interact: pressure begs the short route, sediment punishes
 // fiddling with that route, and the drain forces the tee's hand.
 
-export const VERSION = '0.3.0';
+export const VERSION = '0.4.0';
 
 export const DIRS = [
   { name: 'north', dx: 0, dy: -1 },
@@ -44,7 +45,7 @@ export function portsOf(tile, rot = tile.rot) {
 // rendered) is one solver-certified solution rotation. Pars are
 // certified by the BFS solver in tests/bot.js, not by `sol`.
 // rules: { pressure: null|steps, sediment: null|turns, overflow: bool }
-// M1 baths bind no system yet; the UI shows them as sealed "?" chips.
+// Baths I-VI bind no system; VII-XII bind them (see below).
 export const LEVELS = [
   {
     n: 1, name: 'The Cold Plunge', hall: 'The Frigidarium',
@@ -161,38 +162,48 @@ export const LEVELS = [
     ],
   },
 
-  // Sawtooth second half (M3): VII spike, VIII rest beat, IX
-  // spike, X breather, XI spike, XII climax. Escalation is by
-  // composition — split count, stray ports, cross arms, route
-  // length — not bigger numbers alone. Depth systems bind these
-  // baths at M4; every tee here already has a true drain to find.
+  // Depth baths (M4): the three sealed systems unseal and bind
+  // VII-XII, each taught alone then combined. Overflow VII,
+  // sediment VIII, pressure IX, overflow+sediment X,
+  // pressure+sediment XI, all three XII. Every binding is proven
+  // by solver ablation in tests/bot.js: switching a bound system
+  // off drops the par (overflow/pressure) or reopens the
+  // clockwise-only line that sediment locks out.
+  // Overflow design note: a tee that splits cleanly to two routes
+  // still floods — its stray port must face a drain cap. The
+  // tempting split is always available and always floods; the
+  // correct line gives the stray port to a drain and routes the
+  // basins through crosses. Pressure design note: the long route
+  // reaches the basins too weak; only the short run fills them.
   {
     n: 7, name: 'The Steam Split', hall: 'The Sudatorium',
-    hint: 'Two tees in the steam. The far plunge wants the long way round; the grates only swallow.',
-    w: 7, h: 5, spring: { x: 0, y: 2 }, par: 8, budget: 11,
-    rules: { pressure: null, sediment: null, overflow: false },
+    hint: 'The overflow drain binds here: every tee\u2019s stray port must face a drain cap, or the hall floods \u2014 even when the split looks clean.',
+    w: 6, h: 5, spring: { x: 0, y: 3 }, par: 8, budget: 11,
+    rules: { pressure: null, sediment: null, overflow: true },
     tiles: [
-      { x: 0, y: 2, type: 'straight', rot: 1, sol: 0, name: 'the spring stone' },
-      { x: 1, y: 2, type: 'tee', rot: 3, sol: 0, name: 'the steam tee' },
-      { x: 1, y: 1, type: 'straight', rot: 1, sol: 1, fixed: true, name: 'the mortared sweat rise' },
       { x: 1, y: 0, type: 'basin', rot: 3, sol: 3, fixed: true, name: 'the vapour basin' },
-      { x: 2, y: 2, type: 'elbow', rot: 2, sol: 3, name: 'the falling bend' },
-      { x: 2, y: 3, type: 'elbow', rot: 2, sol: 1, name: 'the low bend' },
-      { x: 3, y: 3, type: 'tee', rot: 1, sol: 2, name: 'the sudatorium tee' },
-      { x: 3, y: 4, type: 'cap', rot: 2, sol: 1, name: 'the sudatorium drain' },
-      { x: 4, y: 3, type: 'straight', rot: 0, sol: 0, fixed: true, name: 'the mortared east run' },
-      { x: 5, y: 3, type: 'elbow', rot: 1, sol: 0, name: 'the rising bend' },
-      { x: 5, y: 4, type: 'cap', rot: 1, sol: 1, fixed: true, name: 'the south grate' },
-      { x: 5, y: 2, type: 'elbow', rot: 1, sol: 2, name: 'the plunge bend' },
-      { x: 6, y: 3, type: 'cap', rot: 0, sol: 0, fixed: true, name: 'the east grate' },
-      { x: 6, y: 2, type: 'basin', rot: 0, sol: 0, fixed: true, name: 'the sweat plunge' },
+      { x: 3, y: 0, type: 'basin', rot: 3, sol: 3, fixed: true, name: 'the sweat plunge' },
+      { x: 0, y: 1, type: 'cap', rot: 2, sol: 2, fixed: true, name: 'the west drain' },
+      { x: 1, y: 1, type: 'cross', rot: 0, sol: 0, fixed: true, name: 'the steam cross' },
+      { x: 2, y: 1, type: 'straight', rot: 1, sol: 0, name: 'the cross link' },
+      { x: 3, y: 1, type: 'cross', rot: 0, sol: 0, fixed: true, name: 'the plunge cross' },
+      { x: 4, y: 1, type: 'cap', rot: 0, sol: 0, fixed: true, name: 'the east drain' },
+      { x: 0, y: 2, type: 'cap', rot: 2, sol: 2, fixed: true, name: 'the west grate' },
+      { x: 1, y: 2, type: 'tee', rot: 1, sol: 0, name: 'the steam tee' },
+      { x: 2, y: 2, type: 'cap', rot: 0, sol: 0, fixed: true, name: 'the middle drain' },
+      { x: 0, y: 3, type: 'straight', rot: 1, sol: 0, name: 'the spring stone' },
+      { x: 1, y: 3, type: 'tee', rot: 0, sol: 2, name: 'the sudatorium tee' },
+      { x: 2, y: 3, type: 'straight', rot: 1, sol: 0, name: 'the east run' },
+      { x: 3, y: 3, type: 'elbow', rot: 1, sol: 0, name: 'the rising bend' },
+      { x: 3, y: 2, type: 'straight', rot: 1, sol: 1, fixed: true, name: 'the mortared rise' },
+      { x: 1, y: 4, type: 'cap', rot: 2, sol: 1, name: 'the sudatorium drain' },
     ],
   },
   {
     n: 8, name: 'The Quiet Hour', hall: 'The Apodyterium',
-    hint: 'A rest between heats. The mortared drain already faces the tee \u2014 read what is given before you turn.',
+    hint: 'Sediment binds here: a stone turned twice silts fast and locks. The mortared drain already faces the tee \u2014 turn each stone once, and turn it true.',
     w: 5, h: 3, spring: { x: 0, y: 1 }, par: 6, budget: 9,
-    rules: { pressure: null, sediment: null, overflow: false },
+    rules: { pressure: null, sediment: 2, overflow: false },
     tiles: [
       { x: 0, y: 1, type: 'straight', rot: 1, sol: 0, name: 'the spring stone' },
       { x: 1, y: 1, type: 'elbow', rot: 2, sol: 3, name: 'the quiet bend' },
@@ -206,101 +217,102 @@ export const LEVELS = [
     ],
   },
   {
-    n: 9, name: 'Oil and Three Basins', hall: 'The Unctorium',
-    hint: 'Three basins, one cross: every arm of the cross must land somewhere true.',
-    w: 7, h: 5, spring: { x: 0, y: 2 }, par: 10, budget: 13,
-    rules: { pressure: null, sediment: null, overflow: false },
+    n: 9, name: 'The Long Oil Run', hall: 'The Unctorium',
+    hint: 'Pressure binds here: flow weakens with distance, and the long oil run reaches the basins too weak to fill them. Build the short run.',
+    w: 8, h: 5, spring: { x: 0, y: 3 }, par: 7, budget: 10,
+    rules: { pressure: 8, sediment: null, overflow: false },
     tiles: [
-      { x: 0, y: 2, type: 'straight', rot: 1, sol: 0, name: 'the spring stone' },
-      { x: 1, y: 2, type: 'tee', rot: 0, sol: 2, name: 'the oil tee' },
-      { x: 1, y: 3, type: 'straight', rot: 1, sol: 1, fixed: true, name: 'the mortared oil fall' },
-      { x: 1, y: 4, type: 'basin', rot: 1, sol: 1, fixed: true, name: 'the oil basin' },
-      { x: 2, y: 2, type: 'straight', rot: 1, sol: 0, name: 'the west run' },
-      { x: 2, y: 3, type: 'cap', rot: 1, sol: 1, fixed: true, name: 'the south grate' },
-      { x: 3, y: 2, type: 'cross', rot: 0, sol: 0, fixed: true, name: 'the unctorium cross' },
-      { x: 3, y: 1, type: 'straight', rot: 1, sol: 1, fixed: true, name: 'the mortared north rise' },
-      { x: 3, y: 0, type: 'basin', rot: 3, sol: 3, fixed: true, name: 'the unguent basin' },
-      { x: 3, y: 3, type: 'cap', rot: 3, sol: 1, name: 'the cross drain' },
-      { x: 4, y: 2, type: 'elbow', rot: 1, sol: 3, name: 'the east bend' },
-      { x: 4, y: 3, type: 'elbow', rot: 2, sol: 1, name: 'the south bend' },
-      { x: 5, y: 3, type: 'straight', rot: 1, sol: 0, name: 'the basin run' },
-      { x: 5, y: 2, type: 'cap', rot: 3, sol: 3, fixed: true, name: 'the north grate' },
-      { x: 6, y: 3, type: 'basin', rot: 0, sol: 0, fixed: true, name: 'the strigil basin' },
+      { x: 1, y: 2, type: 'elbow', rot: 3, sol: 2, name: 'the long bend' },
+      { x: 2, y: 2, type: 'straight', rot: 0, sol: 0, fixed: true, name: 'the mortared oil run' },
+      { x: 3, y: 2, type: 'straight', rot: 0, sol: 0, fixed: true, name: 'the mortared high run' },
+      { x: 4, y: 2, type: 'straight', rot: 0, sol: 0, fixed: true, name: 'the mortared vault run' },
+      { x: 5, y: 2, type: 'elbow', rot: 0, sol: 3, name: 'the falling bend' },
+      { x: 6, y: 2, type: 'basin', rot: 3, sol: 3, fixed: true, name: 'the unguent basin' },
+      { x: 0, y: 3, type: 'straight', rot: 1, sol: 0, name: 'the spring stone' },
+      { x: 1, y: 3, type: 'tee', rot: 0, sol: 2, name: 'the oil tee' },
+      { x: 2, y: 3, type: 'straight', rot: 1, sol: 0, name: 'the short run' },
+      { x: 3, y: 3, type: 'straight', rot: 1, sol: 0, name: 'the middle run' },
+      { x: 4, y: 3, type: 'straight', rot: 1, sol: 0, name: 'the basin run' },
+      { x: 5, y: 3, type: 'tee', rot: 1, sol: 2, name: 'the strigil tee' },
+      { x: 6, y: 3, type: 'cross', rot: 0, sol: 0, fixed: true, name: 'the oil cross' },
+      { x: 7, y: 3, type: 'basin', rot: 0, sol: 0, fixed: true, name: 'the strigil basin' },
+      { x: 1, y: 4, type: 'cap', rot: 1, sol: 1, fixed: true, name: 'the oil drain' },
+      { x: 5, y: 4, type: 'cap', rot: 1, sol: 1, fixed: true, name: 'the strigil drain' },
+      { x: 6, y: 4, type: 'cap', rot: 1, sol: 1, fixed: true, name: 'the cross drain' },
     ],
   },
   {
     n: 10, name: 'The Ball Court Turns', hall: 'The Sphaeristerium',
-    hint: 'Two tees face opposite ways. The second tee\u2019s stray port wants the court drain; the first splits clean.',
-    w: 6, h: 4, spring: { x: 0, y: 3 }, par: 8, budget: 11,
-    rules: { pressure: null, sediment: null, overflow: false },
+    hint: 'Overflow and sediment together: every tee must give its stray port to a drain, and a stone turned twice silts fast. Commit \u2014 do not fiddle.',
+    w: 6, h: 5, spring: { x: 0, y: 1 }, par: 8, budget: 11,
+    rules: { pressure: null, sediment: 2, overflow: true },
     tiles: [
-      { x: 0, y: 3, type: 'straight', rot: 0, sol: 0, fixed: true, name: 'the mortared spring run' },
-      { x: 1, y: 3, type: 'elbow', rot: 3, sol: 0, name: 'the rising bend' },
-      { x: 1, y: 2, type: 'tee', rot: 2, sol: 1, name: 'the first court tee' },
-      { x: 1, y: 1, type: 'straight', rot: 1, sol: 1, fixed: true, name: 'the mortared north rise' },
-      { x: 1, y: 0, type: 'basin', rot: 3, sol: 3, fixed: true, name: 'the players\u2019 basin' },
-      { x: 2, y: 2, type: 'straight', rot: 1, sol: 0, name: 'the court run' },
-      { x: 2, y: 3, type: 'cap', rot: 1, sol: 1, fixed: true, name: 'the south grate' },
-      { x: 3, y: 2, type: 'elbow', rot: 1, sol: 0, name: 'the turning bend' },
-      { x: 4, y: 2, type: 'cap', rot: 0, sol: 0, fixed: true, name: 'the east grate' },
-      { x: 3, y: 1, type: 'tee', rot: 2, sol: 3, name: 'the second court tee' },
-      { x: 2, y: 1, type: 'cap', rot: 1, sol: 2, name: 'the court drain' },
-      { x: 3, y: 0, type: 'elbow', rot: 3, sol: 2, name: 'the high bend' },
-      { x: 4, y: 0, type: 'straight', rot: 0, sol: 0, fixed: true, name: 'the mortared high run' },
-      { x: 5, y: 0, type: 'elbow', rot: 2, sol: 3, name: 'the falling bend' },
-      { x: 5, y: 1, type: 'basin', rot: 1, sol: 1, fixed: true, name: 'the champions\u2019 basin' },
+      { x: 1, y: 0, type: 'cap', rot: 0, sol: 3, name: 'the high drain' },
+      { x: 0, y: 1, type: 'straight', rot: 1, sol: 0, name: 'the spring stone' },
+      { x: 1, y: 1, type: 'tee', rot: 2, sol: 0, name: 'the second court tee' },
+      { x: 2, y: 1, type: 'straight', rot: 1, sol: 0, name: 'the court run' },
+      { x: 3, y: 1, type: 'elbow', rot: 2, sol: 3, name: 'the turning bend' },
+      { x: 0, y: 2, type: 'cap', rot: 2, sol: 2, fixed: true, name: 'the west grate' },
+      { x: 1, y: 2, type: 'tee', rot: 3, sol: 2, name: 'the first court tee' },
+      { x: 2, y: 2, type: 'cap', rot: 0, sol: 0, fixed: true, name: 'the court drain' },
+      { x: 3, y: 2, type: 'straight', rot: 1, sol: 1, fixed: true, name: 'the mortared fall' },
+      { x: 0, y: 3, type: 'cap', rot: 2, sol: 2, fixed: true, name: 'the west drain' },
+      { x: 1, y: 3, type: 'cross', rot: 0, sol: 0, fixed: true, name: 'the court cross' },
+      { x: 2, y: 3, type: 'straight', rot: 1, sol: 0, name: 'the cross link' },
+      { x: 3, y: 3, type: 'cross', rot: 0, sol: 0, fixed: true, name: 'the champions\u2019 cross' },
+      { x: 4, y: 3, type: 'cap', rot: 0, sol: 0, fixed: true, name: 'the east drain' },
+      { x: 1, y: 4, type: 'basin', rot: 1, sol: 1, fixed: true, name: 'the players\u2019 basin' },
+      { x: 3, y: 4, type: 'basin', rot: 1, sol: 1, fixed: true, name: 'the champions\u2019 basin' },
     ],
   },
   {
     n: 11, name: 'The Exedra Cross', hall: 'The Exedra',
-    hint: 'The cross is mortared and feeds four ways at once. Your work is everything around it.',
-    w: 6, h: 5, spring: { x: 0, y: 0 }, par: 11, budget: 14,
-    rules: { pressure: null, sediment: null, overflow: false },
+    hint: 'Pressure and sediment: the long way round reaches the basins too weak, and twice-turned stones silt fast. Shorten the route, and turn true.',
+    w: 8, h: 5, spring: { x: 0, y: 3 }, par: 7, budget: 10,
+    rules: { pressure: 8, sediment: 2, overflow: false },
     tiles: [
-      { x: 0, y: 0, type: 'straight', rot: 1, sol: 0, name: 'the spring stone' },
-      { x: 1, y: 0, type: 'tee', rot: 0, sol: 2, name: 'the exedra tee' },
-      { x: 2, y: 0, type: 'straight', rot: 0, sol: 0, fixed: true, name: 'the mortared east run' },
-      { x: 3, y: 0, type: 'basin', rot: 0, sol: 0, fixed: true, name: 'the exedra basin' },
-      { x: 1, y: 1, type: 'straight', rot: 1, sol: 1, fixed: true, name: 'the mortared fall' },
-      { x: 1, y: 2, type: 'cross', rot: 0, sol: 0, fixed: true, name: 'the exedra cross' },
-      { x: 0, y: 2, type: 'cap', rot: 2, sol: 2, fixed: true, name: 'the mortared west drain' },
-      { x: 2, y: 2, type: 'basin', rot: 0, sol: 0, fixed: true, name: 'the alcove basin' },
-      { x: 1, y: 3, type: 'elbow', rot: 2, sol: 1, name: 'the south bend' },
-      { x: 2, y: 3, type: 'tee', rot: 0, sol: 2, name: 'the lower tee' },
-      { x: 2, y: 4, type: 'cap', rot: 2, sol: 1, name: 'the exedra drain' },
-      { x: 3, y: 3, type: 'straight', rot: 1, sol: 0, name: 'the east run' },
-      { x: 3, y: 2, type: 'cap', rot: 3, sol: 3, fixed: true, name: 'the north grate' },
-      { x: 4, y: 3, type: 'elbow', rot: 2, sol: 0, name: 'the rising bend' },
-      { x: 5, y: 3, type: 'cap', rot: 0, sol: 0, fixed: true, name: 'the east grate' },
-      { x: 4, y: 2, type: 'straight', rot: 0, sol: 1, name: 'the north rise' },
-      { x: 4, y: 1, type: 'basin', rot: 3, sol: 3, fixed: true, name: 'the high basin' },
+      { x: 1, y: 2, type: 'elbow', rot: 2, sol: 2, fixed: true, name: 'the mortared long bend' },
+      { x: 2, y: 2, type: 'straight', rot: 0, sol: 0, fixed: true, name: 'the mortared low run' },
+      { x: 3, y: 2, type: 'straight', rot: 1, sol: 0, name: 'the exedra run' },
+      { x: 4, y: 2, type: 'straight', rot: 0, sol: 0, fixed: true, name: 'the mortared alcove run' },
+      { x: 5, y: 2, type: 'elbow', rot: 3, sol: 3, fixed: true, name: 'the mortared falling bend' },
+      { x: 6, y: 2, type: 'basin', rot: 3, sol: 3, fixed: true, name: 'the alcove basin' },
+      { x: 0, y: 3, type: 'straight', rot: 1, sol: 0, name: 'the spring stone' },
+      { x: 1, y: 3, type: 'tee', rot: 3, sol: 2, name: 'the exedra tee' },
+      { x: 2, y: 3, type: 'straight', rot: 1, sol: 0, name: 'the short run' },
+      { x: 3, y: 3, type: 'straight', rot: 1, sol: 0, name: 'the middle run' },
+      { x: 4, y: 3, type: 'straight', rot: 1, sol: 0, name: 'the basin run' },
+      { x: 5, y: 3, type: 'tee', rot: 1, sol: 2, name: 'the alcove tee' },
+      { x: 6, y: 3, type: 'cross', rot: 0, sol: 0, fixed: true, name: 'the exedra cross' },
+      { x: 7, y: 3, type: 'basin', rot: 0, sol: 0, fixed: true, name: 'the exedra basin' },
+      { x: 1, y: 4, type: 'cap', rot: 0, sol: 1, name: 'the exedra drain' },
+      { x: 5, y: 4, type: 'cap', rot: 1, sol: 1, fixed: true, name: 'the mortared alcove drain' },
+      { x: 6, y: 4, type: 'cap', rot: 1, sol: 1, fixed: true, name: 'the cross drain' },
     ],
   },
   {
     n: 12, name: 'The Emperor\u2019s Bath', hall: 'The Basilica Thermarum',
-    hint: 'Every stone you have learned, in one hall. Two tees, a cross, three basins \u2014 and few wasted turns.',
-    w: 8, h: 5, spring: { x: 0, y: 2 }, par: 12, budget: 15,
-    rules: { pressure: null, sediment: null, overflow: false },
+    hint: 'Every rule binds in the emperor\u2019s hall: pressure, sediment and the overflow drain. The clean-looking split floods; the long way round runs weak.',
+    w: 8, h: 5, spring: { x: 0, y: 3 }, par: 11, budget: 14,
+    rules: { pressure: 8, sediment: 2, overflow: true },
     tiles: [
-      { x: 0, y: 2, type: 'straight', rot: 0, sol: 0, fixed: true, name: 'the mortared spring run' },
-      { x: 1, y: 2, type: 'tee', rot: 2, sol: 0, name: 'the grand tee' },
-      { x: 1, y: 1, type: 'straight', rot: 1, sol: 1, fixed: true, name: 'the mortared north rise' },
-      { x: 1, y: 0, type: 'basin', rot: 3, sol: 3, fixed: true, name: 'the basilica basin' },
-      { x: 2, y: 1, type: 'cap', rot: 0, sol: 0, fixed: true, name: 'the west grate' },
-      { x: 2, y: 2, type: 'elbow', rot: 2, sol: 3, name: 'the falling bend' },
-      { x: 2, y: 3, type: 'elbow', rot: 3, sol: 1, name: 'the east bend' },
-      { x: 3, y: 3, type: 'tee', rot: 1, sol: 2, name: 'the lower tee' },
-      { x: 3, y: 4, type: 'cap', rot: 1, sol: 1, fixed: true, name: 'the mortared drain' },
-      { x: 4, y: 3, type: 'straight', rot: 1, sol: 0, name: 'the grand run' },
-      { x: 4, y: 2, type: 'cap', rot: 3, sol: 3, fixed: true, name: 'the north grate' },
-      { x: 5, y: 3, type: 'cross', rot: 0, sol: 0, fixed: true, name: 'the grand cross' },
-      { x: 5, y: 4, type: 'cap', rot: 3, sol: 1, name: 'the cross drain' },
-      { x: 5, y: 2, type: 'straight', rot: 1, sol: 1, fixed: true, name: 'the mortared high rise' },
-      { x: 5, y: 1, type: 'basin', rot: 3, sol: 3, fixed: true, name: 'the vault basin' },
-      { x: 6, y: 3, type: 'elbow', rot: 1, sol: 0, name: 'the far bend' },
-      { x: 7, y: 3, type: 'cap', rot: 0, sol: 0, fixed: true, name: 'the east grate' },
-      { x: 6, y: 2, type: 'elbow', rot: 0, sol: 2, name: 'the last bend' },
-      { x: 7, y: 2, type: 'basin', rot: 0, sol: 0, fixed: true, name: 'the emperor\u2019s basin' },
+      { x: 1, y: 2, type: 'elbow', rot: 2, sol: 2, fixed: true, name: 'the mortared long bend' },
+      { x: 2, y: 2, type: 'straight', rot: 0, sol: 0, fixed: true, name: 'the mortared high run' },
+      { x: 3, y: 2, type: 'straight', rot: 0, sol: 0, fixed: true, name: 'the mortared basilica run' },
+      { x: 4, y: 2, type: 'straight', rot: 0, sol: 0, fixed: true, name: 'the mortared vault run' },
+      { x: 5, y: 2, type: 'elbow', rot: 3, sol: 3, fixed: true, name: 'the mortared falling bend' },
+      { x: 6, y: 2, type: 'basin', rot: 3, sol: 3, fixed: true, name: 'the vault basin' },
+      { x: 0, y: 3, type: 'straight', rot: 1, sol: 0, name: 'the spring stone' },
+      { x: 1, y: 3, type: 'tee', rot: 0, sol: 2, name: 'the grand tee' },
+      { x: 2, y: 3, type: 'straight', rot: 1, sol: 0, name: 'the short run' },
+      { x: 3, y: 3, type: 'straight', rot: 1, sol: 0, name: 'the grand run' },
+      { x: 4, y: 3, type: 'straight', rot: 1, sol: 0, name: 'the basin run' },
+      { x: 5, y: 3, type: 'tee', rot: 0, sol: 2, name: 'the lower tee' },
+      { x: 6, y: 3, type: 'cross', rot: 0, sol: 0, fixed: true, name: 'the grand cross' },
+      { x: 7, y: 3, type: 'basin', rot: 0, sol: 0, fixed: true, name: 'the emperor\u2019s basin' },
+      { x: 1, y: 4, type: 'cap', rot: 2, sol: 1, name: 'the grand drain' },
+      { x: 5, y: 4, type: 'cap', rot: 3, sol: 1, name: 'the lower drain' },
+      { x: 6, y: 4, type: 'cap', rot: 1, sol: 1, fixed: true, name: 'the cross drain' },
     ],
   },
 ];
