@@ -1,6 +1,32 @@
 # Devlog — The Bathkeeper's Aqueduct
 
-## v0.1.0 — M1 core build (2026-12-22, local; deploy pending first milestone run)
+## v0.2.0 — M2: six baths, relit halls (2026-12-22)
+
+Baths IV-VI join the thermae. IV The Long Arcade (laconicum,
+par 8): a serpentine route that turns back on itself, its tee's
+stray port given to the arcade drain, and two decoy grates
+flanking the arcade run that swallow cleanly but fill nothing —
+turning the run north-south is a clean, wrong answer the sluice
+names by its dry basin. V Three Basins, Two Tees (natatio,
+par 6): chained tees feed dawn, noon and dusk basins while an
+east drain tempts the second tee into a clean route that leaves
+the dusk basin dry. VI The Palaestra Cross (palaestra, par 7):
+a mortared cross feeds every arm at once — athletes' basin,
+victors' basin and the cross drain — beside a blind drain that
+faces away and swallows nothing. Scrambles mix clockwise and
+counter-clockwise needs so no one-direction habit clears a bath.
+
+Each deeper hall relights the scene (sky, fog, sun, fill,
+braziers, exposure): laconicum amber, natatio teal twilight,
+palaestra violet. Bath I's hint now teaches right-click turning
+back, which its par line needs. Menu cards compacted for six
+baths; camera pulls back for the wider boards. Pars remain
+BFS-solver-certified in tests; no-input, spam-one-stone and
+seeded random bots fail every bath.
+
+Next: M3 grows to twelve baths across the halls.
+
+## v0.1.0 — M1 core build (2026-12-22; deployed live the same morning, Bath I playtested GO)
 
 The sixtieth game, second 3D game of the loop. One readable verb:
 **turn**. Click a carved travertine channel stone to rotate it
