@@ -1,4 +1,4 @@
-// The Bathkeeper's Aqueduct v0.5.0 — headless render check.
+// The Bathkeeper's Aqueduct v1.0.0 — headless render check.
 // Menu over the live bathhouse, baths start, the hook reports
 // version/state, a sluice clear works through the hook and the
 // keyboard, denials name themselves, pause/mute/settings/howto wire
@@ -26,7 +26,7 @@ try {
   await game.goto('?unlock=1');
   const { page } = game;
   let s = await page.evaluate(() => window.__bathkeeper.state());
-  check('hook reports version 0.5.0', s.version === '0.5.0', s.version);
+  check('hook reports version 1.0.0', s.version === '1.0.0', s.version);
   check('menu is the first screen', s.screen === 'menu', s.screen);
   check('menu title visible', await page.locator('#menu-title').isVisible());
   check('menu panel not clipped at 1280x720', await noClip(page, '#menu-panel'));

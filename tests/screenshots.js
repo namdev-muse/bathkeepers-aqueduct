@@ -1,4 +1,4 @@
-// The Bathkeeper's Aqueduct v0.5.0 — capture the evidence set:
+// The Bathkeeper's Aqueduct v1.0.0 — capture the evidence set:
 // menu, each bath at rest and flowing, fail + win states, and the
 // size sweep. Eye-check every capture; a green run is not a look.
 import path from 'node:path';
