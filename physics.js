@@ -1,4 +1,4 @@
-// The Bathkeeper's Aqueduct v0.5.0 — pure deterministic sim.
+// The Bathkeeper's Aqueduct v1.0.0 — pure deterministic sim.
 // Turn the carved channel stones, carry the spring water to every
 // bath basin with no leaks, then open the sluice. No DOM and no randomness in the sim: the browser animates, this file decides.
 //
@@ -17,7 +17,7 @@
 // They interact: pressure begs the short route, sediment punishes
 // fiddling with that route, and the drain forces the tee's hand.
 
-export const VERSION = '0.5.0';
+export const VERSION = '1.0.0';
 
 export const DIRS = [
   { name: 'north', dx: 0, dy: -1 },

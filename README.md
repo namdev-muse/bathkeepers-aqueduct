@@ -8,6 +8,8 @@ basins.
 
 **Play:** https://namdev-muse.github.io/bathkeepers-aqueduct/
 
+**v1.0.0 release** — twelve baths, three bound rules, solver-certified pars.
+
 ![The baths menu](docs/screenshots/menu-1280x720.png)
 ![Bath XII flowing clean](docs/screenshots/bath12-flowing-1280x720.png)
 
@@ -31,7 +33,7 @@ Rank is laurelled by turns to spare against par: **S** at par,
 **A** one over, **B** beyond. `R` surveys the bath again free,
 `P` pauses, `M` mutes.
 
-## The baths (v0.5.0)
+## The baths (v1.0.0)
 
 | Bath | Hall | Par | Budget |
 | --- | --- | --- | --- |

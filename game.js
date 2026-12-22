@@ -1,9 +1,9 @@
-// The Bathkeeper's Aqueduct v0.5.0 — Roman thermae at dusk.
+// The Bathkeeper's Aqueduct v1.0.0 — Roman thermae at dusk.
 // Turn the carved channel stones, carry the spring to every basin
 // with no leaks, then open the sluice. The sim lives in physics.js;
 // this file is the bathhouse: stone, bronze, mosaic and steam.
 import * as THREE from 'three';
-import * as P from './physics.js?v=0.5.0';
+import * as P from './physics.js?v=1.0.0';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
