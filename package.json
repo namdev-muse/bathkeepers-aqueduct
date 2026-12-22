@@ -1,6 +1,6 @@
 {
   "name": "bathkeepers-aqueduct",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "The Bathkeeper's Aqueduct — a 3D Roman bathhouse channel-routing puzzle. Turn the carved stones, carry the spring to every basin with no leaks, then open the sluice.",
   "type": "module",
   "private": true,

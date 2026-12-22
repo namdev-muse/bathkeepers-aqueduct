@@ -1,4 +1,4 @@
-// The Bathkeeper's Aqueduct v0.1.0 — pure deterministic sim.
+// The Bathkeeper's Aqueduct v0.2.0 — pure deterministic sim.
 // Turn the carved channel stones, carry the spring water to every
 // bath basin with no leaks, then open the sluice. No DOM and no randomness in the sim: the browser animates, this file decides.
 //
@@ -16,7 +16,7 @@
 // They interact: pressure begs the short route, sediment punishes
 // fiddling with that route, and the drain forces the tee's hand.
 
-export const VERSION = '0.1.0';
+export const VERSION = '0.2.0';
 
 export const DIRS = [
   { name: 'north', dx: 0, dy: -1 },
@@ -48,7 +48,7 @@ export function portsOf(tile, rot = tile.rot) {
 export const LEVELS = [
   {
     n: 1, name: 'The Cold Plunge', hall: 'The Frigidarium',
-    hint: 'Turn each stone so its carved channel carries the spring to the plunge basin. Water shows the truth; leaks spray.',
+    hint: 'Turn each stone so its carved channel carries the spring to the plunge basin. Right-click turns a stone back; leaks spray the truth.',
     w: 5, h: 4, spring: { x: 0, y: 1 }, par: 5, budget: 8,
     rules: { pressure: null, sediment: null, overflow: false },
     tiles: [
@@ -92,6 +92,72 @@ export const LEVELS = [
       { x: 3, y: 2, type: 'elbow', rot: 0, sol: 1, name: 'the hot bend' },
       { x: 4, y: 2, type: 'straight', rot: 1, sol: 0, name: 'the hot run' },
       { x: 5, y: 2, type: 'basin', rot: 0, sol: 0, fixed: true, name: 'the hot basin' },
+    ],
+  },
+
+  {
+    n: 4, name: 'The Long Arcade', hall: 'The Laconicum',
+    hint: 'The arcade runs long and turns back on itself. The drains flanking the run swallow cleanly \u2014 but they are not the basin.',
+    w: 7, h: 4, spring: { x: 0, y: 2 }, par: 8, budget: 11,
+    rules: { pressure: null, sediment: null, overflow: false },
+    tiles: [
+      { x: 0, y: 2, type: 'straight', rot: 1, sol: 0, name: 'the spring stone' },
+      { x: 1, y: 2, type: 'elbow', rot: 3, sol: 0, name: 'the arcade bend' },
+      { x: 1, y: 1, type: 'straight', rot: 1, sol: 1, fixed: true, name: 'the mortared rise' },
+      { x: 1, y: 0, type: 'elbow', rot: 2, sol: 2, fixed: true, name: 'the mortared high bend' },
+      { x: 2, y: 0, type: 'tee', rot: 3, sol: 2, name: 'the arcade tee' },
+      { x: 2, y: 1, type: 'cap', rot: 1, sol: 1, fixed: true, name: 'the arcade drain' },
+      { x: 3, y: 0, type: 'elbow', rot: 2, sol: 3, name: 'the far bend' },
+      { x: 3, y: 1, type: 'straight', rot: 1, sol: 1, fixed: true, name: 'the mortared fall' },
+      { x: 3, y: 2, type: 'elbow', rot: 2, sol: 1, name: 'the return bend' },
+      { x: 4, y: 1, type: 'cap', rot: 3, sol: 3, fixed: true, name: 'the north grate' },
+      { x: 4, y: 2, type: 'straight', rot: 1, sol: 0, name: 'the arcade run' },
+      { x: 4, y: 3, type: 'cap', rot: 1, sol: 1, fixed: true, name: 'the south grate' },
+      { x: 5, y: 2, type: 'elbow', rot: 2, sol: 3, name: 'the plunge bend' },
+      { x: 5, y: 3, type: 'elbow', rot: 0, sol: 1, name: 'the basin bend' },
+      { x: 6, y: 3, type: 'basin', rot: 0, sol: 0, fixed: true, name: 'the laconicum basin' },
+    ],
+  },
+  {
+    n: 5, name: 'Three Basins, Two Tees', hall: 'The Natatio',
+    hint: 'Two tees, three basins. A drain that swallows cleanly is still not a basin \u2014 mind which mouths want filling.',
+    w: 6, h: 5, spring: { x: 0, y: 2 }, par: 6, budget: 9,
+    rules: { pressure: null, sediment: null, overflow: false },
+    tiles: [
+      { x: 0, y: 2, type: 'straight', rot: 0, sol: 0, name: 'the spring stone' },
+      { x: 1, y: 2, type: 'tee', rot: 3, sol: 0, name: 'the first tee' },
+      { x: 1, y: 1, type: 'straight', rot: 1, sol: 1, fixed: true, name: 'the mortared dawn rise' },
+      { x: 1, y: 0, type: 'basin', rot: 3, sol: 3, fixed: true, name: 'the dawn basin' },
+      { x: 2, y: 2, type: 'straight', rot: 1, sol: 0, name: 'the west run' },
+      { x: 3, y: 2, type: 'straight', rot: 0, sol: 0, fixed: true, name: 'the mortared middle run' },
+      { x: 4, y: 2, type: 'tee', rot: 1, sol: 3, name: 'the second tee' },
+      { x: 4, y: 1, type: 'straight', rot: 0, sol: 1, name: 'the noon rise' },
+      { x: 4, y: 0, type: 'basin', rot: 3, sol: 3, fixed: true, name: 'the noon basin' },
+      { x: 4, y: 3, type: 'straight', rot: 2, sol: 1, name: 'the dusk fall' },
+      { x: 4, y: 4, type: 'basin', rot: 1, sol: 1, fixed: true, name: 'the dusk basin' },
+      { x: 5, y: 2, type: 'cap', rot: 0, sol: 0, fixed: true, name: 'the east drain' },
+    ],
+  },
+  {
+    n: 6, name: 'The Palaestra Cross', hall: 'The Palaestra',
+    hint: 'The mortared cross feeds every arm at once \u2014 basin, basin and drain alike. A grate that faces away swallows nothing.',
+    w: 7, h: 4, spring: { x: 0, y: 2 }, par: 7, budget: 10,
+    rules: { pressure: null, sediment: null, overflow: false },
+    tiles: [
+      { x: 0, y: 2, type: 'straight', rot: 0, sol: 0, name: 'the spring stone' },
+      { x: 1, y: 2, type: 'straight', rot: 0, sol: 0, fixed: true, name: 'the mortared approach' },
+      { x: 2, y: 2, type: 'tee', rot: 2, sol: 0, name: 'the palaestra tee' },
+      { x: 2, y: 1, type: 'cap', rot: 3, sol: 3, fixed: true, name: 'the north drain' },
+      { x: 2, y: 3, type: 'cap', rot: 2, sol: 2, fixed: true, name: 'the blind drain' },
+      { x: 3, y: 2, type: 'cross', rot: 0, sol: 0, fixed: true, name: 'the palaestra cross' },
+      { x: 3, y: 1, type: 'straight', rot: 0, sol: 1, name: 'the athletes\u2019 rise' },
+      { x: 3, y: 0, type: 'basin', rot: 3, sol: 3, fixed: true, name: 'the athletes\u2019 basin' },
+      { x: 3, y: 3, type: 'cap', rot: 0, sol: 1, name: 'the cross drain' },
+      { x: 4, y: 1, type: 'cap', rot: 3, sol: 3, fixed: true, name: 'the east grate' },
+      { x: 4, y: 2, type: 'elbow', rot: 2, sol: 3, name: 'the victors\u2019 bend' },
+      { x: 4, y: 3, type: 'elbow', rot: 2, sol: 1, name: 'the laurel bend' },
+      { x: 5, y: 3, type: 'straight', rot: 1, sol: 0, name: 'the victors\u2019 run' },
+      { x: 6, y: 3, type: 'basin', rot: 0, sol: 0, fixed: true, name: 'the victors\u2019 basin' },
     ],
   },
 ];

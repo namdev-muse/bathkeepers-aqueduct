@@ -1,9 +1,9 @@
-// The Bathkeeper's Aqueduct v0.1.0 — Roman thermae at dusk.
+// The Bathkeeper's Aqueduct v0.2.0 — Roman thermae at dusk.
 // Turn the carved channel stones, carry the spring to every basin
 // with no leaks, then open the sluice. The sim lives in physics.js;
 // this file is the bathhouse: stone, bronze, mosaic and steam.
 import * as THREE from 'three';
-import * as P from './physics.js?v=0.1.0';
+import * as P from './physics.js?v=0.2.0';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -84,18 +84,20 @@ const scene = new THREE.Scene();
 scene.fog = new THREE.Fog(0xe8a06a, 26, 58);
 const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 120);
 
-// dusk sky gradient backdrop
-{
-  const c = document.createElement('canvas'); c.width = 16; c.height = 256;
-  const g = c.getContext('2d');
+// dusk sky gradient backdrop, repainted per hall (relit thermae)
+const skyCanvas = document.createElement('canvas');
+skyCanvas.width = 16; skyCanvas.height = 256;
+const skyTex = new THREE.CanvasTexture(skyCanvas);
+skyTex.colorSpace = THREE.SRGBColorSpace;
+scene.background = skyTex;
+function paintSky(stops) {
+  const g = skyCanvas.getContext('2d');
   const grad = g.createLinearGradient(0, 0, 0, 256);
-  grad.addColorStop(0, '#3a2b55'); grad.addColorStop(0.42, '#8a4a63');
-  grad.addColorStop(0.68, '#e08a52'); grad.addColorStop(0.85, '#f4bc7a');
-  grad.addColorStop(1, '#e8a06a');
+  grad.addColorStop(0, stops[0]); grad.addColorStop(0.42, stops[1]);
+  grad.addColorStop(0.68, stops[2]); grad.addColorStop(0.85, stops[3]);
+  grad.addColorStop(1, stops[4]);
   g.fillStyle = grad; g.fillRect(0, 0, 16, 256);
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  scene.background = tex;
+  skyTex.needsUpdate = true;
 }
 
 const hemi = new THREE.HemisphereLight(0xffd9b0, 0x4a3a52, 0.85);
@@ -114,6 +116,52 @@ scene.add(fill);
 const brazier = new THREE.PointLight(0xff8a3d, 18, 16, 1.8);
 brazier.position.set(5.6, 1.6, 3.4);
 scene.add(brazier);
+let brazierBase = 16;
+
+// Each hall relights the thermae: the laconicum bakes amber, the
+// natatio cools toward teal twilight, the palaestra goes violet
+// with the braziers up. Baths I-III keep the first dusk.
+const HALL_LIGHT = {
+  dusk: {
+    sky: ['#3a2b55', '#8a4a63', '#e08a52', '#f4bc7a', '#e8a06a'],
+    fog: 0xe8a06a, hemiSky: 0xffd9b0, hemiGround: 0x4a3a52, hemi: 0.85,
+    sun: 0xffb066, sunI: 2.4, sunPos: [-9, 11, 5],
+    fill: 0x7fb8c9, fillI: 0.5, brazier: 16, exposure: 1.12,
+  },
+  'The Laconicum': {
+    sky: ['#2e1f3d', '#7a3b4a', '#d96f3c', '#f2a65a', '#dd8a4e'],
+    fog: 0xdd8a4e, hemiSky: 0xffc890, hemiGround: 0x50304a, hemi: 0.8,
+    sun: 0xff9a4d, sunI: 2.6, sunPos: [-10, 8, 4],
+    fill: 0x6fa8b8, fillI: 0.35, brazier: 22, exposure: 1.14,
+  },
+  'The Natatio': {
+    sky: ['#24304f', '#4a5a7a', '#c97a5a', '#eebd8a', '#d9a06a'],
+    fog: 0xc9a06a, hemiSky: 0xd8e4f0, hemiGround: 0x3a4458, hemi: 0.9,
+    sun: 0xffc088, sunI: 2.1, sunPos: [-8, 12, 6],
+    fill: 0x5fc4b8, fillI: 0.8, brazier: 12, exposure: 1.1,
+  },
+  'The Palaestra': {
+    sky: ['#2a2145', '#6a4470', '#c96a5e', '#eba06e', '#d98f5e'],
+    fog: 0xd98f5e, hemiSky: 0xf0c8d8, hemiGround: 0x44304e, hemi: 0.82,
+    sun: 0xffa878, sunI: 2.3, sunPos: [-9, 9, 5],
+    fill: 0x8a9ad8, fillI: 0.55, brazier: 20, exposure: 1.13,
+  },
+};
+function applyHall(level) {
+  const L = HALL_LIGHT[level.hall] || HALL_LIGHT.dusk;
+  paintSky(L.sky);
+  scene.fog.color.setHex(L.fog);
+  hemi.color.setHex(L.hemiSky);
+  hemi.groundColor.setHex(L.hemiGround);
+  hemi.intensity = L.hemi;
+  sun.color.setHex(L.sun);
+  sun.intensity = L.sunI;
+  sun.position.set(...L.sunPos);
+  fill.color.setHex(L.fill);
+  fill.intensity = L.fillI;
+  brazierBase = L.brazier;
+  renderer.toneMappingExposure = L.exposure;
+}
 
 // ------------------------------------------------------------- procedural textures
 function canvasTexture(w, h, draw) {
@@ -744,6 +792,8 @@ function startLevel(n) {
   current = { level, state: P.createState(level) };
   selected = null; hovered = null;
   buildBoard(level);
+  applyHall(level);
+  layoutCamera();
   $('plaque-title').textContent = level.name;
   $('plaque-sub').textContent = `${level.hall} · Bath ${ROMAN[level.n - 1]} · par ${level.par}`;
   $('plaque-hint').textContent = level.hint;
@@ -977,7 +1027,11 @@ document.querySelectorAll('button').forEach((b) => {
 function layoutCamera() {
   const aspect = window.innerWidth / window.innerHeight;
   camera.aspect = aspect;
-  const dist = aspect < 0.75 ? 22.5 : aspect < 1.2 ? 14.5 : 10.9;
+  const bw = current ? current.level.w : 5;
+  const bh = current ? current.level.h : 4;
+  const boardGrow = Math.max(0, bw - 5) * 0.6 + Math.max(0, bh - 4) * 0.45;
+  const dist = aspect < 0.75 ? 22.5 + Math.max(0, bw - 5) * 3.4 + Math.max(0, bh - 4) * 1.2
+    : aspect < 1.2 ? 14.5 + boardGrow : 10.9 + boardGrow;
   camera.userData.basePos = new THREE.Vector3(0, dist * 0.64, dist * 0.76);
   camera.userData.lookX = aspect < 0.75 ? -0.35 : aspect < 1.2 ? 0 : -0.55;
   camera.updateProjectionMatrix();
@@ -1018,7 +1072,7 @@ function animate() {
   camera.lookAt(camera.userData.lookX || 0, 0.1, -0.35);
   // water shimmer + brazier flicker
   MAT.water.emissiveIntensity = 0.5 + Math.sin(elapsed * 2.6) * 0.12;
-  brazier.intensity = 16 + Math.sin(elapsed * 11) * 2.5 + Math.sin(elapsed * 23) * 1.5;
+  brazier.intensity = brazierBase + Math.sin(elapsed * 11) * 2.5 + Math.sin(elapsed * 23) * 1.5;
   world.traverse((o) => {
     if (o.userData.flame) {
       const s = 0.92 + Math.sin(elapsed * 13 + o.position.x) * 0.1;
@@ -1070,6 +1124,7 @@ if (startParam >= 1 && startParam <= P.LEVELS.length) {
 } else {
   current = { level: P.LEVELS[0], state: P.createState(P.LEVELS[0]) };
   buildBoard(P.LEVELS[0]);
+  applyHall(P.LEVELS[0]);
   refreshWater();
   showScreen('menu');
 }
@@ -1083,6 +1138,7 @@ window.__bathkeeper = {
       version: P.VERSION,
       screen,
       level: current ? current.level.n : null,
+      hall: current ? current.level.hall : null,
       turnsUsed: current ? current.state.turnsUsed : 0,
       budget: current ? current.level.budget : 0,
       par: current ? current.level.par : 0,

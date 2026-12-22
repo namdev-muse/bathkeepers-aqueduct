@@ -7,8 +7,6 @@ floors, aqueduct arches, cypress silhouettes and steam over the
 basins.
 
 **Play:** https://namdev-muse.github.io/bathkeepers-aqueduct/
-(repo creation pending the first milestone run of the sprint;
-the link goes live once the repo is created and Pages is enabled.)
 
 ![The baths menu](docs/screenshots/menu-1280x720.png)
 ![Bath I flowing clean](docs/screenshots/bath1-flowing-1280x720.png)
@@ -33,18 +31,30 @@ Rank is laurelled by turns to spare against par: **S** at par,
 **A** one over, **B** beyond. `R` surveys the bath again free,
 `P` pauses, `M` mutes.
 
-## The baths (v0.1.0)
+## The baths (v0.2.0)
 
 | Bath | Hall | Par | Budget |
 | --- | --- | --- | --- |
 | I. The Cold Plunge | The Frigidarium | 5 | 8 |
 | II. Two Basins, One Tee | The Tepidarium | 6 | 9 |
 | III. The Stray Port | The Caldarium | 6 | 9 |
+| IV. The Long Arcade | The Laconicum | 8 | 11 |
+| V. Three Basins, Two Tees | The Natatio | 6 | 9 |
+| VI. The Palaestra Cross | The Palaestra | 7 | 10 |
+
+Bath IV runs a long arcade past decoy grates that swallow
+cleanly but fill nothing; V chains two tees into three basins
+(dawn, noon, dusk) with an east drain tempting the second tee;
+VI mortars a cross that feeds every arm at once — two basins
+and a drain — beside a blind drain that faces away and
+swallows nothing. Each deeper hall relights the thermae: the
+laconicum bakes amber, the natatio cools toward teal twilight,
+the palaestra goes violet with the braziers up.
 
 Pars are certified by a BFS solver over stone rotations (tests
 only, never shipped to players). No-input, spam-one-stone and
 seeded random bots all fail every bath (random: 0.00% of 4000
-trials per bath at v0.1.0).
+trials per bath).
 
 ## Sealed rules
 
