@@ -1,5 +1,41 @@
 # Devlog — The Bathkeeper's Aqueduct
 
+## v0.5.0 — M5: the thermae at their peak (2026-12-22)
+
+The PEAK graphics and menu max-out. Materials first: the
+travertine is re-authored as pitted, blotched stone (the old
+horizontal streaks stretched into wood grain on the platform and
+columns), columns are fluted marble, big surfaces tile their stone
+instead of stretching it, and the mosaic floor is muted to sand,
+dusty teal and terracotta with per-tessera jitter. Empty platform
+cells carry laurel-and-droplet medallion inlays instead of bare
+slabs; the board sits on a stepped plinth with a mosaic apron and
+runner, bronze finials, an oil flask and folded cloth. Stones gain
+chamfered top plates, groove rails, bronze mouth posts and a
+chevron in every groove pointing out of the port; drain caps get a
+spout lip on their mouth side; basins get a bronze lion-ring, a dry
+medallion interior, foam and steam only when truly filled.
+
+Readability fixes from the M4 playtest: a weak basin is pale, low
+and still while a filled basin is bright teal and high (they used
+to blur); the plaque counts pressure live and turns terracotta
+past range; arrow-key play shows bronze corner brackets on the
+chosen stone, independent of the mouse hover ring; fault banners
+linger long enough to read and clear on the next bath. The backdrop
+layers in: aqueduct arches with impost blocks, low sun and cloud
+bands over far hills, hanging lanterns, amphorae, laurel planters,
+coal braziers. Menu and HUD get carved corner detail, staggered
+mosaic-card entrances and a breathing bronze lever.
+
+Visual scorecard on active-play captures (1280x720 + portrait):
+art direction 3, hero stones 3, constraints 2, basins/rewards 3,
+world 3, materials 2, lighting 2, VFX/motion 2, UI/HUD 3,
+performance evidence 2 — average 2.5, no category below 2. The
+finale owns the v1.0.0 release gate.
+
+Next: M6 finale — final live playthrough, scorecard confirmation,
+release tag if the gate holds, then chain game #61.
+
 ## v0.4.0 — M4: the sealed rules unseal (2026-12-22)
 
 Pressure, sediment and the overflow drain bind baths VII-XII,
