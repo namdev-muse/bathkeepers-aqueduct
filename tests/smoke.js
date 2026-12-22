@@ -1,4 +1,4 @@
-// The Bathkeeper's Aqueduct v0.2.0 — sim smoke tests.
+// The Bathkeeper's Aqueduct v0.3.0 — sim smoke tests.
 // Ports, flow/leaks, turn legality + named denials, sluice, ranks,
 // and the three seeded depth systems proven binding by ablation:
 // each rule, switched on, changes the outcome of the same stones.
@@ -10,8 +10,17 @@ function check(name, cond, extra) {
   else { failed++; console.error('  FAIL ' + name + (extra !== undefined ? ' — ' + extra : '')); }
 }
 
-check('version is 0.2.0', P.VERSION === '0.2.0', P.VERSION);
-check('six baths at M2', P.LEVELS.length === 6);
+check('version is 0.3.0', P.VERSION === '0.3.0', P.VERSION);
+check('twelve baths at M3', P.LEVELS.length === 12);
+check('sawtooth pacing: rest beat VIII, climax XII',
+  P.LEVELS[7].par < P.LEVELS[6].par && P.LEVELS[7].par < P.LEVELS[8].par
+  && P.LEVELS[9].par < P.LEVELS[8].par && P.LEVELS[9].par < P.LEVELS[10].par
+  && P.LEVELS[11].par === Math.max(...P.LEVELS.map((l) => l.par)));
+check('bath XII is the widest hall, three basins, two tees and a cross',
+  P.LEVELS[11].w === 8
+  && P.LEVELS[11].tiles.filter((t) => t.type === 'basin').length === 3
+  && P.LEVELS[11].tiles.filter((t) => t.type === 'tee').length === 2
+  && P.LEVELS[11].tiles.some((t) => t.type === 'cross' && t.fixed));
 check('bath IV is the long arcade (7 wide, decoy grates)',
   P.LEVELS[3].w === 7 && P.LEVELS[3].tiles.filter((t) => t.type === 'cap').length >= 3);
 check('bath V has two tees and three basins',
@@ -20,7 +29,7 @@ check('bath V has two tees and three basins',
 check('bath VI cross is mortared (turning it would do nothing)',
   P.LEVELS[5].tiles.some((t) => t.type === 'cross' && t.fixed));
 check('every hall is its own place',
-  new Set(P.LEVELS.map((l) => l.hall)).size === 6);
+  new Set(P.LEVELS.map((l) => l.hall)).size === 12);
 check('bath I hint teaches turning back', /Right-click turns a stone back/.test(P.LEVELS[0].hint));
 check('three depth systems seeded', P.SYSTEMS.length === 3
   && P.SYSTEMS.map((s) => s.id).join() === 'pressure,sediment,overflow');

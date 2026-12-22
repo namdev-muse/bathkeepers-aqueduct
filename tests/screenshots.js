@@ -1,4 +1,4 @@
-// The Bathkeeper's Aqueduct v0.2.0 — capture the evidence set:
+// The Bathkeeper's Aqueduct v0.3.0 — capture the evidence set:
 // menu, each bath at rest and flowing, fail + win states, and the
 // size sweep. Eye-check every capture; a green run is not a look.
 import path from 'node:path';
@@ -12,6 +12,12 @@ const SOLUTIONS = {
   4: [[0, 2, -1], [1, 2, 1], [2, 0, -1], [3, 0, 1], [3, 2, -1], [4, 2, -1], [5, 2, 1], [5, 3, 1]],
   5: [[1, 2, 1], [2, 2, 1], [4, 2, 1], [4, 2, 1], [4, 1, 1], [4, 3, -1]],
   6: [[2, 2, -1], [2, 2, -1], [3, 1, 1], [3, 3, 1], [4, 2, 1], [4, 3, -1], [5, 3, -1]],
+  7: [[0, 2, -1], [1, 2, 1], [2, 2, 1], [2, 3, -1], [3, 3, 1], [3, 4, -1], [5, 3, -1], [5, 2, 1]],
+  8: [[0, 1, -1], [1, 1, 1], [1, 2, 1], [2, 2, -1], [3, 2, -1], [4, 2, 1]],
+  9: [[0, 2, -1], [1, 2, 1], [1, 2, 1], [2, 2, -1], [3, 3, 1], [3, 3, 1], [4, 2, 1], [4, 2, 1], [4, 3, -1], [5, 3, -1]],
+  10: [[1, 3, 1], [1, 2, -1], [2, 2, -1], [3, 2, -1], [3, 1, 1], [2, 1, 1], [3, 0, -1], [5, 0, 1]],
+  11: [[0, 0, -1], [1, 0, 1], [1, 0, 1], [1, 3, -1], [2, 3, 1], [2, 3, 1], [2, 4, -1], [3, 3, -1], [4, 3, 1], [4, 3, 1], [4, 2, 1]],
+  12: [[1, 2, 1], [1, 2, 1], [2, 2, 1], [2, 3, 1], [2, 3, 1], [3, 3, 1], [4, 3, -1], [5, 4, 1], [5, 4, 1], [6, 3, -1], [6, 2, 1], [6, 2, 1]],
 };
 
 const game = await launchGame({ width: 1280, height: 720 });
@@ -19,13 +25,13 @@ try {
   const { page } = game;
   await game.goto('?unlock=1');
   await game.shot(path.join(SHOTS, 'menu-1280x720.png'));
-  for (const n of [1, 2, 3, 4, 5, 6]) {
+  for (const n of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]) {
     await page.evaluate((lv) => window.__bathkeeper.startLevel(lv), n);
     await page.waitForTimeout(800);
     await game.shot(path.join(SHOTS, `bath${n}-1280x720.png`));
     for (const [x, y, d] of SOLUTIONS[n]) {
       await page.evaluate(([tx, ty, td]) => window.__bathkeeper.turn(tx, ty, td), [x, y, d]);
-      await page.waitForTimeout(950);
+      await page.waitForTimeout(700);
     }
     await page.waitForTimeout(500);
     await game.shot(path.join(SHOTS, `bath${n}-flowing-1280x720.png`));

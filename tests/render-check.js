@@ -1,4 +1,4 @@
-// The Bathkeeper's Aqueduct v0.2.0 — headless render check.
+// The Bathkeeper's Aqueduct v0.3.0 — headless render check.
 // Menu over the live bathhouse, baths start, the hook reports
 // version/state, a sluice clear works through the hook and the
 // keyboard, denials name themselves, pause/mute/settings/howto wire
@@ -26,11 +26,11 @@ try {
   await game.goto('?unlock=1');
   const { page } = game;
   let s = await page.evaluate(() => window.__bathkeeper.state());
-  check('hook reports version 0.2.0', s.version === '0.2.0', s.version);
+  check('hook reports version 0.3.0', s.version === '0.3.0', s.version);
   check('menu is the first screen', s.screen === 'menu', s.screen);
   check('menu title visible', await page.locator('#menu-title').isVisible());
   check('menu panel not clipped at 1280x720', await noClip(page, '#menu-panel'));
-  check('six bath cards offered', await page.locator('.bath-card').count() === 6);
+  check('twelve bath cards offered', await page.locator('.bath-card').count() === 12);
   check('sealed system chips shown in menu',
     (await page.locator('#menu-systems .system-chip').count()) === 3);
   await game.shot(path.join(SHOTS, 'menu-1280x720.png'));
@@ -110,7 +110,8 @@ try {
   await game.shot(path.join(SHOTS, 'bath1-flowing-1280x720.png'));
   res = await page.evaluate(() => window.__bathkeeper.sluice());
   check('sluice wins at par, rank S', res.ok && res.rank === 'S', res.message);
-  await page.waitForTimeout(1400);
+  await page.waitForFunction(() => window.__bathkeeper.state().screen === 'win',
+    null, { timeout: 6000 }).catch(() => {});
   s = await page.evaluate(() => window.__bathkeeper.state());
   check('win screen shows', s.screen === 'win' && s.won, JSON.stringify(s));
   check('laurel rank visible', await page.locator('#win-rank').isVisible());
@@ -182,17 +183,55 @@ try {
   check('mortared palaestra cross refused by name', !res.ok && /mortared/.test(res.message), res.message);
   await game.shot(path.join(SHOTS, 'bath6-1280x720.png'));
 
+  // baths VII-XII: every new hall starts; XII solution line at par
+  for (const [n, hall] of [[7, 'The Sudatorium'], [8, 'The Apodyterium'],
+    [9, 'The Unctorium'], [10, 'The Sphaeristerium'], [11, 'The Exedra']]) {
+    await page.evaluate((lv) => window.__bathkeeper.startLevel(lv), n);
+    await page.waitForTimeout(650);
+    s = await page.evaluate(() => window.__bathkeeper.state());
+    check(`bath ${n} starts in ${hall}`, s.level === n && s.hall === hall, JSON.stringify(s));
+    if (n === 7 || n === 9) await game.shot(path.join(SHOTS, `bath${n}-1280x720.png`));
+  }
+  await page.evaluate(() => window.__bathkeeper.startLevel(12));
+  await page.waitForTimeout(700);
+  s = await page.evaluate(() => window.__bathkeeper.state());
+  check('bath 12 starts in the basilica, three basins',
+    s.level === 12 && s.hall === 'The Basilica Thermarum' && s.basins.length === 3,
+    JSON.stringify(s));
+  await game.shot(path.join(SHOTS, 'bath12-1280x720.png'));
+  const line12 = [[1, 2, 1], [1, 2, 1], [2, 2, 1], [2, 3, 1], [2, 3, 1], [3, 3, 1],
+    [4, 3, -1], [5, 4, 1], [5, 4, 1], [6, 3, -1], [6, 2, 1], [6, 2, 1]];
+  for (const [x, y, d] of line12) {
+    res = await page.evaluate(([tx, ty, td]) => window.__bathkeeper.turn(tx, ty, td), [x, y, d]);
+    if (!res.ok) check(`bath12 turn (${x},${y}) accepted`, false, res.message);
+    await page.waitForTimeout(450);
+  }
+  s = await page.evaluate(() => window.__bathkeeper.state());
+  check('bath 12 solution line at par, basins filled, no leaks',
+    s.turnsUsed === s.par && s.leaks === 0 && s.basins.every((b) => b === 'filled'),
+    JSON.stringify(s));
+  await game.shot(path.join(SHOTS, 'bath12-flowing-1280x720.png'));
+  res = await page.evaluate(() => window.__bathkeeper.sluice());
+  check('bath 12 sluice wins rank S', res.ok && res.rank === 'S', res.message);
+  await page.waitForFunction(() => window.__bathkeeper.state().screen === 'win',
+    null, { timeout: 6000 }).catch(() => {});
+  s = await page.evaluate(() => window.__bathkeeper.state());
+  check('bath 12 win screen, no next bath offered',
+    s.screen === 'win' && !(await page.locator('#btn-next').isVisible()), s.screen);
+  await page.click('#btn-replay');
+  await page.waitForTimeout(650);
+
   // size sweep: ultrawide + portrait, menu and play, no clipping
   await page.setViewportSize({ width: 2560, height: 1080 });
   await page.waitForTimeout(700);
   check('plaque not clipped at 2560x1080', await noClip(page, '#plaque'));
   check('controls not clipped at 2560x1080', await noClip(page, '#controls'));
-  await game.shot(path.join(SHOTS, 'bath3-2560x1080.png'));
+  await game.shot(path.join(SHOTS, 'bath12-2560x1080.png'));
   await page.setViewportSize({ width: 1080, height: 2340 });
   await page.waitForTimeout(700);
   check('plaque not clipped at 1080x2340', await noClip(page, '#plaque'));
   check('controls not clipped at 1080x2340', await noClip(page, '#controls'));
-  await game.shot(path.join(SHOTS, 'bath3-1080x2340.png'));
+  await game.shot(path.join(SHOTS, 'bath12-1080x2340.png'));
   await page.evaluate(() => window.__bathkeeper.startLevel(1));
   await page.waitForTimeout(500);
   await page.click('#btn-menu');
