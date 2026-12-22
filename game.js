@@ -1,0 +1,1106 @@
+// The Bathkeeper's Aqueduct v0.1.0 — Roman thermae at dusk.
+// Turn the carved channel stones, carry the spring to every basin
+// with no leaks, then open the sluice. The sim lives in physics.js;
+// this file is the bathhouse: stone, bronze, mosaic and steam.
+import * as THREE from 'three';
+import * as P from './physics.js?v=0.1.0';
+
+const $ = (id) => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+const UNLOCK_ALL = params.get('unlock') === '1';
+
+// ------------------------------------------------------------- save
+const SAVE_KEY = 'bathkeeper-save-v1';
+let save = { ranks: {}, unlocked: 1, settings: { sound: true, volume: 80, shake: 70, flashing: false } };
+try {
+  const raw = localStorage.getItem(SAVE_KEY);
+  if (raw) save = { ...save, ...JSON.parse(raw), settings: { ...save.settings, ...(JSON.parse(raw).settings || {}) } };
+} catch { /* fresh save */ }
+function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch { /* private mode */ } }
+const settings = save.settings;
+
+// ------------------------------------------------------------- audio
+let audioCtx = null; let masterGain = null;
+function ensureAudio() {
+  if (audioCtx) { if (audioCtx.state === 'suspended') audioCtx.resume(); return; }
+  try {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    masterGain = audioCtx.createGain();
+    masterGain.gain.value = settings.sound ? settings.volume / 100 * 0.9 : 0;
+    masterGain.connect(audioCtx.destination);
+  } catch { audioCtx = null; }
+}
+function tone(freq, dur, type = 'triangle', vol = 0.25, slideTo = null, delay = 0) {
+  if (!audioCtx || !settings.sound) return;
+  const t0 = audioCtx.currentTime + delay;
+  const osc = audioCtx.createOscillator(); const g = audioCtx.createGain();
+  osc.type = type; osc.frequency.setValueAtTime(freq, t0);
+  if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
+  g.gain.setValueAtTime(vol, t0);
+  g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+  osc.connect(g); g.connect(masterGain);
+  osc.start(t0); osc.stop(t0 + dur + 0.05);
+}
+function noiseBurst(dur, freq, vol = 0.3, delay = 0) {
+  if (!audioCtx || !settings.sound) return;
+  const t0 = audioCtx.currentTime + delay;
+  const len = Math.max(1, Math.floor(audioCtx.sampleRate * dur));
+  const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+  const src = audioCtx.createBufferSource(); src.buffer = buf;
+  const filter = audioCtx.createBiquadFilter();
+  filter.type = 'lowpass'; filter.frequency.value = freq;
+  const g = audioCtx.createGain(); g.gain.value = vol;
+  src.connect(filter); filter.connect(g); g.connect(masterGain);
+  src.start(t0);
+}
+const sfx = {
+  hover: () => tone(880, 0.05, 'sine', 0.05),
+  click: () => { tone(520, 0.08, 'triangle', 0.16); noiseBurst(0.05, 2400, 0.08); },
+  grind: () => { noiseBurst(0.34, 420, 0.34); tone(96, 0.3, 'sawtooth', 0.07, 72); },
+  denied: () => { tone(140, 0.16, 'square', 0.1, 105); noiseBurst(0.08, 600, 0.12); },
+  splash: () => { noiseBurst(0.5, 1600, 0.3); noiseBurst(0.7, 900, 0.2, 0.08); },
+  leak: () => { noiseBurst(0.45, 2600, 0.22); tone(300, 0.3, 'sine', 0.08, 190); },
+  win: () => { [392, 523, 659, 784].forEach((f, i) => tone(f, 0.55, 'triangle', 0.2, null, i * 0.11)); sfx.splash(); },
+};
+
+// ------------------------------------------------------------- renderer / scene
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.12;
+$('scene').appendChild(renderer.domElement);
+renderer.domElement.addEventListener('webglcontextlost', (e) => {
+  e.preventDefault();
+  toast('The bathhouse light failed for a moment. Reload if the steam does not return.');
+});
+renderer.domElement.addEventListener('webglcontextrestored', () => toast('The light returns.'));
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(0xe8a06a, 26, 58);
+const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 120);
+
+// dusk sky gradient backdrop
+{
+  const c = document.createElement('canvas'); c.width = 16; c.height = 256;
+  const g = c.getContext('2d');
+  const grad = g.createLinearGradient(0, 0, 0, 256);
+  grad.addColorStop(0, '#3a2b55'); grad.addColorStop(0.42, '#8a4a63');
+  grad.addColorStop(0.68, '#e08a52'); grad.addColorStop(0.85, '#f4bc7a');
+  grad.addColorStop(1, '#e8a06a');
+  g.fillStyle = grad; g.fillRect(0, 0, 16, 256);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  scene.background = tex;
+}
+
+const hemi = new THREE.HemisphereLight(0xffd9b0, 0x4a3a52, 0.85);
+scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xffb066, 2.4);
+sun.position.set(-9, 11, 5);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.left = -11; sun.shadow.camera.right = 11;
+sun.shadow.camera.top = 11; sun.shadow.camera.bottom = -11;
+sun.shadow.bias = -0.0006;
+scene.add(sun);
+const fill = new THREE.DirectionalLight(0x7fb8c9, 0.5);
+fill.position.set(8, 6, 9);
+scene.add(fill);
+const brazier = new THREE.PointLight(0xff8a3d, 18, 16, 1.8);
+brazier.position.set(5.6, 1.6, 3.4);
+scene.add(brazier);
+
+// ------------------------------------------------------------- procedural textures
+function canvasTexture(w, h, draw) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  draw(c.getContext('2d'), w, h);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 4;
+  return tex;
+}
+let seed = 7;
+const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+
+const travertineTex = canvasTexture(256, 256, (g, w, h) => {
+  g.fillStyle = '#e6d3ac'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 90; i++) {
+    g.strokeStyle = `rgba(${150 + rnd() * 60},${115 + rnd() * 40},${70 + rnd() * 30},${0.12 + rnd() * 0.2})`;
+    g.lineWidth = 1 + rnd() * 2.4;
+    g.beginPath();
+    const y = rnd() * h;
+    g.moveTo(0, y);
+    g.bezierCurveTo(w * 0.3, y + (rnd() - 0.5) * 14, w * 0.7, y + (rnd() - 0.5) * 14, w, y);
+    g.stroke();
+  }
+  for (let i = 0; i < 500; i++) {
+    g.fillStyle = `rgba(120,92,55,${0.05 + rnd() * 0.12})`;
+    g.fillRect(rnd() * w, rnd() * h, 1.6, 1.6);
+  }
+});
+const mosaicTex = canvasTexture(512, 512, (g, w, h) => {
+  const cols = ['#d9c49a', '#c8ab7c', '#2a6b62', '#a85a38', '#e8dcc0', '#8a6a42'];
+  const n = 16; const s = w / n;
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const ring = Math.max(Math.abs(x - n / 2 + 0.5), Math.abs(y - n / 2 + 0.5));
+    let col = cols[0];
+    if (ring > 7) col = cols[5];
+    else if (ring > 6) col = cols[2];
+    else if (ring > 5) col = cols[4];
+    else if ((x + y) % 2 === 0) col = cols[1];
+    if ((x % 4 === 0 && y % 4 === 0)) col = cols[3];
+    g.fillStyle = col;
+    g.fillRect(x * s + 1, y * s + 1, s - 2, s - 2);
+    g.fillStyle = 'rgba(255,255,255,0.10)';
+    g.fillRect(x * s + 1, y * s + 1, s - 2, 4);
+  }
+});
+mosaicTex.repeat.set(22, 22);
+const terracottaTex = canvasTexture(256, 256, (g, w, h) => {
+  g.fillStyle = '#a34d2a'; g.fillRect(0, 0, w, h);
+  for (let x = 0; x < w; x += 32) {
+    const grad = g.createLinearGradient(x, 0, x + 32, 0);
+    grad.addColorStop(0, '#7e3a1f'); grad.addColorStop(0.5, '#c4683f'); grad.addColorStop(1, '#7e3a1f');
+    g.fillStyle = grad; g.fillRect(x, 0, 32, h);
+  }
+  for (let i = 0; i < 260; i++) {
+    g.fillStyle = `rgba(60,25,10,${0.05 + rnd() * 0.1})`;
+    g.fillRect(rnd() * w, rnd() * h, 2, 2);
+  }
+});
+terracottaTex.repeat.set(4, 1.4);
+const softDotTex = canvasTexture(64, 64, (g, w, h) => {
+  const grad = g.createRadialGradient(32, 32, 2, 32, 32, 30);
+  grad.addColorStop(0, 'rgba(255,255,255,0.9)');
+  grad.addColorStop(0.55, 'rgba(255,255,255,0.35)');
+  grad.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = grad; g.fillRect(0, 0, w, h);
+});
+
+// ------------------------------------------------------------- materials
+const MAT = {
+  stone: new THREE.MeshStandardMaterial({ map: travertineTex, roughness: 0.82 }),
+  stoneMortared: new THREE.MeshStandardMaterial({ map: travertineTex, color: 0xb8a88e, roughness: 0.95 }),
+  groove: new THREE.MeshStandardMaterial({ color: 0x5d4a33, roughness: 0.95 }),
+  water: new THREE.MeshStandardMaterial({
+    color: 0x1e9a8c, emissive: 0x0d5f56, emissiveIntensity: 0.55,
+    roughness: 0.15, metalness: 0.05, transparent: true, opacity: 0.94,
+  }),
+  bronze: new THREE.MeshStandardMaterial({ color: 0xa9742f, roughness: 0.38, metalness: 0.85 }),
+  bronzeDark: new THREE.MeshStandardMaterial({ color: 0x74501f, roughness: 0.5, metalness: 0.8 }),
+  marble: new THREE.MeshStandardMaterial({ map: travertineTex, color: 0xf5ead2, roughness: 0.55 }),
+  terracotta: new THREE.MeshStandardMaterial({ map: terracottaTex, roughness: 0.9 }),
+  cypress: new THREE.MeshStandardMaterial({ color: 0x274435, roughness: 0.95 }),
+  trunk: new THREE.MeshStandardMaterial({ color: 0x4c3822, roughness: 1 }),
+  mortar: new THREE.MeshStandardMaterial({ color: 0x8d8272, roughness: 1 }),
+  basinInner: new THREE.MeshStandardMaterial({ color: 0x2c5f5a, roughness: 0.7 }),
+};
+
+// ------------------------------------------------------------- environment
+const world = new THREE.Group();
+scene.add(world);
+{
+  const floor = new THREE.Mesh(
+    new THREE.PlaneGeometry(46, 34),
+    new THREE.MeshStandardMaterial({ map: mosaicTex, roughness: 0.85 }),
+  );
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.y = -0.62;
+  floor.receiveShadow = true;
+  world.add(floor);
+
+  // aqueduct arches across the back (north)
+  const archMat = new THREE.MeshStandardMaterial({ map: travertineTex, color: 0xd9c096, roughness: 0.9 });
+  for (let i = -3; i <= 3; i++) {
+    const x = i * 4.4;
+    for (const px of [x - 2.2, x + 2.2]) {
+      const pier = new THREE.Mesh(new THREE.BoxGeometry(0.9, 4.0, 0.9), archMat);
+      pier.position.set(px, 1.4, -9.6);
+      pier.castShadow = true;
+      world.add(pier);
+    }
+    const arch = new THREE.Mesh(new THREE.TorusGeometry(2.2, 0.42, 10, 24, Math.PI), archMat);
+    arch.position.set(x, 3.4, -9.6);
+    arch.castShadow = true;
+    world.add(arch);
+  }
+  const channel = new THREE.Mesh(new THREE.BoxGeometry(32, 0.55, 1.15), archMat);
+  channel.position.set(0, 5.72, -9.6);
+  world.add(channel);
+  const channelWater = new THREE.Mesh(new THREE.BoxGeometry(32, 0.1, 0.7), MAT.water);
+  channelWater.position.set(0, 6.03, -9.6);
+  world.add(channelWater);
+
+  // colonnades east + west with terracotta roofs
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 4; i++) {
+      const z = -4.5 + i * 3;
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.36, 3.6, 12), MAT.marble);
+      col.position.set(side * 8.8, 1.2, z);
+      col.castShadow = true;
+      world.add(col);
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.24, 0.85), MAT.marble);
+      cap.position.set(side * 8.8, 3.1, z);
+      world.add(cap);
+    }
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.16, 12.4), MAT.terracotta);
+    roof.position.set(side * 8.8, 3.55, 0);
+    roof.rotation.z = side * -0.16;
+    roof.castShadow = true;
+    world.add(roof);
+  }
+
+  // cypress silhouettes
+  for (const [x, z, s] of [[-11, -7, 1.2], [11.5, -6, 1.35], [-13, -2, 1], [13.5, -1, 1.1], [-9.5, -9, 0.9], [9.8, -9.5, 0.95]]) {
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.13, 0.9, 6), MAT.trunk);
+    trunk.position.set(x, -0.2, z);
+    world.add(trunk);
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.62 * s, 3.9 * s, 9), MAT.cypress);
+    cone.position.set(x, 0.25 + 1.95 * s, z);
+    cone.castShadow = true;
+    world.add(cone);
+  }
+
+  // braziers
+  for (const [x, z] of [[5.6, 3.4], [-5.9, 3.8]]) {
+    const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.3, 1.15, 8), MAT.bronzeDark);
+    stand.position.set(x, -0.05, z);
+    world.add(stand);
+    const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.2, 0.3, 12), MAT.bronze);
+    bowl.position.set(x, 0.65, z);
+    bowl.castShadow = true;
+    world.add(bowl);
+    const flame = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: softDotTex, color: 0xff9a3d, transparent: true, opacity: 0.85, depthWrite: false,
+    }));
+    flame.scale.set(0.55, 0.8, 1);
+    flame.position.set(x, 1.12, z);
+    flame.userData.flame = true;
+    world.add(flame);
+  }
+}
+
+// dust motes in the sunset
+let dust;
+{
+  const N = 240;
+  const pos = new Float32Array(N * 3);
+  for (let i = 0; i < N; i++) {
+    pos[i * 3] = (rnd() - 0.5) * 20;
+    pos[i * 3 + 1] = rnd() * 5.5 - 0.3;
+    pos[i * 3 + 2] = (rnd() - 0.5) * 14;
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  dust = new THREE.Points(geo, new THREE.PointsMaterial({
+    map: softDotTex, color: 0xffd9a0, size: 0.09, transparent: true,
+    opacity: 0.55, depthWrite: false,
+  }));
+  scene.add(dust);
+}
+
+// ------------------------------------------------------------- board
+const TILE = 1.16;
+let boardGroup = null;
+let tileViews = []; // per tile index: { group, rotor, waterArms, basinWater, tile }
+let steamSprites = [];
+let current = null; // { level, state }
+let screen = 'menu';
+let selected = null; // tile index
+let hovered = null;
+
+const tweens = [];
+function tween(dur, onUpdate, onDone, delay = 0) {
+  tweens.push({ t: -delay, dur, onUpdate, onDone });
+}
+const easeOut = (t) => 1 - Math.pow(1 - t, 3);
+const easeInOut = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
+
+function cellPos(level, x, y) {
+  return new THREE.Vector3(
+    (x - (level.w - 1) / 2) * TILE,
+    0,
+    (y - (level.h - 1) / 2) * TILE,
+  );
+}
+const DIR_VEC = [new THREE.Vector3(0, 0, -1), new THREE.Vector3(1, 0, 0),
+  new THREE.Vector3(0, 0, 1), new THREE.Vector3(-1, 0, 0)];
+
+function channelArm(dir, mat, width, height, y) {
+  // a groove/water arm from tile centre out to the edge, at base rot
+  const len = TILE / 2 + 0.06;
+  const geo = new THREE.BoxGeometry(width, height, len);
+  const mesh = new THREE.Mesh(geo, mat);
+  const v = DIR_VEC[dir];
+  mesh.position.set(v.x * len / 2, y, v.z * len / 2);
+  if (dir === 1 || dir === 3) mesh.rotation.y = Math.PI / 2;
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+function buildBoard(level) {
+  if (boardGroup) {
+    scene.remove(boardGroup);
+    boardGroup.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
+  }
+  boardGroup = new THREE.Group();
+  tileViews = [];
+  steamSprites = [];
+
+  // raised travertine platform with a mosaic apron
+  const pw = level.w * TILE + 1.5; const pd = level.h * TILE + 1.5;
+  const platform = new THREE.Mesh(new THREE.BoxGeometry(pw, 0.62, pd),
+    new THREE.MeshStandardMaterial({ map: travertineTex, color: 0xdcc49c, roughness: 0.9 }));
+  platform.position.y = -0.32;
+  platform.receiveShadow = true; platform.castShadow = true;
+  boardGroup.add(platform);
+  const apron = new THREE.Mesh(new THREE.BoxGeometry(pw + 0.5, 0.14, pd + 0.5),
+    new THREE.MeshStandardMaterial({ map: mosaicTex, roughness: 0.85 }));
+  apron.position.y = -0.56;
+  apron.receiveShadow = true;
+  boardGroup.add(apron);
+  // empty-cell insets so the grid reads even where no stone sits
+  const insetGeo = new THREE.BoxGeometry(TILE * 0.94, 0.05, TILE * 0.94);
+  const insetMat = new THREE.MeshStandardMaterial({ color: 0xb3945f, roughness: 0.95 });
+  for (let y = 0; y < level.h; y++) for (let x = 0; x < level.w; x++) {
+    if (P.tileAt(level, x, y)) continue;
+    const inset = new THREE.Mesh(insetGeo, insetMat);
+    const p = cellPos(level, x, y);
+    inset.position.set(p.x, 0.015, p.z);
+    inset.receiveShadow = true;
+    boardGroup.add(inset);
+  }
+
+  // the spring: arched niche west of the entry stone
+  {
+    const entry = cellPos(level, level.spring.x, level.spring.y);
+    const g = new THREE.Group();
+    g.position.set(entry.x - TILE * 1.02, 0, entry.z);
+    const back = new THREE.Mesh(new THREE.BoxGeometry(0.35, 2.3, 1.7), MAT.marble);
+    back.position.set(-0.45, 1.05, 0); back.castShadow = true;
+    g.add(back);
+    for (const dz of [-0.72, 0.72]) {
+      const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.19, 1.9, 10), MAT.marble);
+      pillar.position.set(0.05, 0.95, dz); pillar.castShadow = true;
+      g.add(pillar);
+    }
+    const arch = new THREE.Mesh(new THREE.TorusGeometry(0.72, 0.17, 9, 20, Math.PI), MAT.marble);
+    arch.position.set(0.05, 1.9, 0);
+    arch.rotation.y = Math.PI / 2;
+    arch.castShadow = true;
+    g.add(arch);
+    const pediment = new THREE.Mesh(new THREE.ConeGeometry(1.05, 0.55, 4), MAT.terracotta);
+    pediment.position.set(-0.18, 2.62, 0);
+    pediment.rotation.y = Math.PI / 4;
+    pediment.scale.set(0.55, 1, 1.25);
+    pediment.castShadow = true;
+    g.add(pediment);
+    const spout = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.13, 0.55, 8), MAT.bronze);
+    spout.rotation.z = Math.PI / 2 - 0.35;
+    spout.position.set(-0.05, 0.72, 0);
+    g.add(spout);
+    const fall = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.07, 0.3), MAT.water);
+    fall.position.set(0.42, 0.34, 0);
+    fall.rotation.z = -0.28;
+    g.add(fall);
+    const pool = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.58, 0.16, 18), MAT.basinInner);
+    pool.position.set(0.28, 0.08, 0);
+    g.add(pool);
+    const poolWater = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.05, 18), MAT.water);
+    poolWater.position.set(0.28, 0.17, 0);
+    g.add(poolWater);
+    boardGroup.add(g);
+  }
+
+  level.tiles.forEach((tile, i) => {
+    const p = cellPos(level, tile.x, tile.y);
+    const group = new THREE.Group();
+    group.position.copy(p);
+    const rotor = new THREE.Group();
+    group.add(rotor);
+    const view = { group, rotor, tile, index: i, waterArms: [], basinWater: null, ring: null };
+
+    if (tile.type === 'basin') {
+      const plinth = new THREE.Mesh(new THREE.BoxGeometry(TILE * 0.98, 0.2, TILE * 0.98), MAT.marble);
+      plinth.position.y = 0.1; plinth.castShadow = true; plinth.receiveShadow = true;
+      group.add(plinth);
+      const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.42, 0.42, 20, 1, true), MAT.marble);
+      rim.position.y = 0.4; rim.castShadow = true;
+      rim.material = new THREE.MeshStandardMaterial({ map: travertineTex, color: 0xf5ead2, roughness: 0.55, side: THREE.DoubleSide });
+      group.add(rim);
+      const rimTop = new THREE.Mesh(new THREE.TorusGeometry(0.52, 0.07, 9, 24), MAT.marble);
+      rimTop.rotation.x = Math.PI / 2;
+      rimTop.position.y = 0.61;
+      rimTop.castShadow = true;
+      group.add(rimTop);
+      const inner = new THREE.Mesh(new THREE.CylinderGeometry(0.47, 0.4, 0.4, 20, 1, true),
+        new THREE.MeshStandardMaterial({ color: 0x2c5f5a, roughness: 0.7, side: THREE.DoubleSide }));
+      inner.position.y = 0.38;
+      group.add(inner);
+      const basinFloor = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.05, 20), MAT.basinInner);
+      basinFloor.position.y = 0.2;
+      group.add(basinFloor);
+      const water = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.05, 20), MAT.water);
+      water.position.y = 0.3;
+      water.visible = false;
+      group.add(water);
+      view.basinWater = water;
+      // mouth channel toward its port (basins never turn)
+      rotor.rotation.y = -tile.rot * Math.PI / 2;
+      rotor.add(channelArm(3, MAT.groove, 0.34, 0.07, 0.24));
+      const arm = channelArm(3, MAT.water, 0.24, 0.05, 0.29);
+      arm.visible = false;
+      rotor.add(arm);
+      view.waterArms.push(arm);
+      // steam wisps
+      for (let k = 0; k < 5; k++) {
+        const s = new THREE.Sprite(new THREE.SpriteMaterial({
+          map: softDotTex, color: 0xfff2e2, transparent: true, opacity: 0.16, depthWrite: false,
+        }));
+        s.position.set(p.x + (rnd() - 0.5) * 0.5, 0.85 + k * 0.34, p.z + (rnd() - 0.5) * 0.5);
+        s.scale.set(0.65, 0.65, 1);
+        s.userData = { baseY: 0.8, phase: rnd() * Math.PI * 2, x: s.position.x, z: s.position.z };
+        steamSprites.push(s);
+        boardGroup.add(s);
+      }
+    } else {
+      const slab = new THREE.Mesh(
+        new THREE.BoxGeometry(TILE * 0.96, 0.24, TILE * 0.96),
+        tile.fixed ? MAT.stoneMortared : MAT.stone,
+      );
+      slab.position.y = 0.12;
+      slab.castShadow = true; slab.receiveShadow = true;
+      slab.userData.tileIndex = i;
+      rotor.add(slab);
+      view.slab = slab;
+      // carved groove + water for every base port
+      for (const d of P.BASE_PORTS[tile.type]) {
+        rotor.add(channelArm(d, MAT.groove, 0.36, 0.07, 0.245));
+        const arm = channelArm(d, MAT.water, 0.26, 0.055, 0.275);
+        arm.visible = false;
+        rotor.add(arm);
+        view.waterArms.push(arm);
+      }
+      const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.23, 0.08, 16), MAT.groove);
+      hub.position.y = 0.25;
+      rotor.add(hub);
+      const hubWater = new THREE.Mesh(new THREE.CylinderGeometry(0.155, 0.155, 0.05, 16), MAT.water);
+      hubWater.position.y = 0.29;
+      hubWater.visible = false;
+      rotor.add(hubWater);
+      view.waterArms.push(hubWater);
+
+      if (tile.type === 'cap') {
+        const grate = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.37, 0.14, 18), MAT.bronzeDark);
+        grate.position.y = 0.3; grate.castShadow = true;
+        rotor.add(grate);
+        for (let k = -2; k <= 2; k++) {
+          const bar = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.045, 0.07), MAT.bronze);
+          bar.position.set(0, 0.385, k * 0.13);
+          rotor.add(bar);
+        }
+      }
+      if (tile.fixed) {
+        // mortar blobs in the corners: this stone will not turn
+        for (const [cx, cz] of [[-0.44, -0.44], [0.44, -0.44], [-0.44, 0.44], [0.44, 0.44]]) {
+          const blob = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 6), MAT.mortar);
+          blob.scale.y = 0.55;
+          blob.position.set(cx, 0.26, cz);
+          rotor.add(blob);
+        }
+      } else {
+        // bronze turning ring: grab me
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.47, 0.045, 9, 32), MAT.bronze);
+        ring.rotation.x = Math.PI / 2;
+        ring.position.y = 0.3;
+        ring.castShadow = true;
+        rotor.add(ring);
+        view.ring = ring;
+        for (let k = 0; k < 4; k++) {
+          const knob = new THREE.Mesh(new THREE.SphereGeometry(0.075, 9, 7), MAT.bronze);
+          const a = k * Math.PI / 2 + Math.PI / 4;
+          knob.position.set(Math.cos(a) * 0.47, 0.32, Math.sin(a) * 0.47);
+          rotor.add(knob);
+        }
+      }
+      rotor.rotation.y = -tile.rot * Math.PI / 2;
+    }
+    boardGroup.add(group);
+    tileViews.push(view);
+  });
+
+  // selection ring (bronze, pulses over the chosen stone)
+  const sel = new THREE.Mesh(new THREE.TorusGeometry(0.66, 0.035, 8, 36),
+    new THREE.MeshStandardMaterial({ color: 0xffc46b, emissive: 0x9a5c14, emissiveIntensity: 0.7, roughness: 0.4, metalness: 0.6 }));
+  sel.rotation.x = Math.PI / 2;
+  sel.position.y = 0.42;
+  sel.visible = false;
+  sel.name = 'selection-ring';
+  boardGroup.add(sel);
+  boardGroup.userData.selectionRing = sel;
+
+  scene.add(boardGroup);
+}
+
+// leak spray: one Points cloud, emitters follow the live evaluation
+const SPRAY_PER_LEAK = 42;
+const SPRAY_MAX = 10;
+let spray; let sprayData = [];
+{
+  const N = SPRAY_PER_LEAK * SPRAY_MAX;
+  const pos = new Float32Array(N * 3);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  spray = new THREE.Points(geo, new THREE.PointsMaterial({
+    map: softDotTex, color: 0xbfeee6, size: 0.13, transparent: true,
+    opacity: 0.9, depthWrite: false,
+  }));
+  spray.frustumCulled = false;
+  scene.add(spray);
+  for (let i = 0; i < N; i++) sprayData.push({ life: rnd(), speed: 0.7 + rnd() * 0.7, spread: (rnd() - 0.5) * 0.7 });
+}
+let activeLeaks = []; // world-space {origin, dirVec}
+function refreshSpray(ev) {
+  activeLeaks = [];
+  if (!current) return;
+  const { level } = current;
+  for (const leak of ev.leaks.slice(0, SPRAY_MAX)) {
+    if (leak.tile < 0) {
+      const p = cellPos(level, level.spring.x, level.spring.y);
+      activeLeaks.push({ origin: new THREE.Vector3(p.x - TILE * 0.62, 0.42, p.z), dir: DIR_VEC[3].clone() });
+    } else {
+      const t = level.tiles[leak.tile];
+      const p = cellPos(level, t.x, t.y);
+      const v = DIR_VEC[leak.dir];
+      activeLeaks.push({
+        origin: new THREE.Vector3(p.x + v.x * TILE * 0.52, 0.34, p.z + v.z * TILE * 0.52),
+        dir: v.clone(),
+      });
+    }
+  }
+}
+function updateSpray(dt, time) {
+  const pos = spray.geometry.attributes.position;
+  let idx = 0;
+  for (let l = 0; l < SPRAY_MAX; l++) {
+    const leak = activeLeaks[l];
+    for (let k = 0; k < SPRAY_PER_LEAK; k++, idx++) {
+      if (!leak) { pos.setXYZ(idx, 0, -50, 0); continue; }
+      const d = sprayData[idx];
+      d.life += dt * d.speed * 1.5;
+      if (d.life > 1) d.life -= 1;
+      const t = d.life;
+      const along = t * 0.95;
+      const up = Math.sin(t * Math.PI) * 0.42 - t * t * 0.35;
+      const side = d.spread * t * 0.4;
+      pos.setXYZ(idx,
+        leak.origin.x + leak.dir.x * along - leak.dir.z * side,
+        leak.origin.y + up,
+        leak.origin.z + leak.dir.z * along + leak.dir.x * side);
+    }
+  }
+  pos.needsUpdate = true;
+  spray.material.opacity = settings.flashing ? 0.75 : 0.82 + Math.sin(time * 9) * 0.1;
+}
+
+// win splash burst
+let burst = null;
+function splashBurst() {
+  if (!current) return;
+  const basins = current.level.tiles.filter((t) => t.type === 'basin');
+  const N = 260;
+  const pos = new Float32Array(N * 3);
+  const vel = [];
+  for (let i = 0; i < N; i++) {
+    const b = basins[i % basins.length];
+    const p = cellPos(current.level, b.x, b.y);
+    pos[i * 3] = p.x; pos[i * 3 + 1] = 0.62; pos[i * 3 + 2] = p.z;
+    const a = rnd() * Math.PI * 2; const sp = 0.5 + rnd() * 1.5;
+    vel.push([Math.cos(a) * sp, 2 + rnd() * 2.2, Math.sin(a) * sp]);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const points = new THREE.Points(geo, new THREE.PointsMaterial({
+    map: softDotTex, color: 0xcdf3ec, size: 0.15, transparent: true, opacity: 0.95, depthWrite: false,
+  }));
+  points.frustumCulled = false;
+  scene.add(points);
+  burst = { points, vel, life: 0 };
+}
+
+// ------------------------------------------------------------- UI helpers
+let toastTimer = null;
+function toast(message, ms = 3400) {
+  const el = $('toast');
+  el.textContent = message;
+  el.classList.remove('hidden');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.add('hidden'), ms);
+}
+function systemChips(container, level) {
+  container.innerHTML = '';
+  for (const sys of P.SYSTEMS) {
+    const bound = level
+      ? (sys.id === 'overflow' ? level.rules.overflow : level.rules[sys.id] !== null)
+      : false;
+    const chip = document.createElement('span');
+    chip.className = 'system-chip' + (bound ? ' bound' : '');
+    chip.title = bound ? sys.blurb : 'Sealed — this rule binds the deeper baths.';
+    chip.innerHTML = `<span class="seal">${bound ? '&#10003;' : '?'}</span>${bound ? sys.name : 'Sealed rule'}`;
+    container.appendChild(chip);
+  }
+}
+function updatePips() {
+  const wrap = $('turn-pips');
+  wrap.innerHTML = '';
+  if (!current) return;
+  const { level, state } = current;
+  for (let i = 0; i < level.budget; i++) {
+    const pip = document.createElement('span');
+    pip.className = 'turn-pip' + (i < state.turnsUsed ? ' spent' : '');
+    wrap.appendChild(pip);
+  }
+}
+function readoutFor(index) {
+  if (index === null || !current) { $('readout').classList.add('hidden'); return; }
+  const t = current.level.tiles[index];
+  const kind = { straight: 'straight channel', elbow: 'elbow channel', tee: 'tee channel', cross: 'cross channel', cap: 'drain cap', basin: 'bath basin' }[t.type];
+  const ev = P.evaluate(current.state);
+  const reached = ev.reached.has(index);
+  const tag = t.type === 'basin' ? (reached ? ' · filling' : ' · dry')
+    : t.fixed ? ' · mortared' : ' · turnable';
+  const el = $('readout');
+  el.textContent = `${t.name} — ${kind}${tag}`;
+  el.classList.remove('hidden');
+}
+function refreshWater() {
+  if (!current) return;
+  const ev = P.evaluate(current.state);
+  tileViews.forEach((view, i) => {
+    const reached = ev.reached.has(i);
+    view.waterArms.forEach((arm) => { arm.visible = reached; });
+    if (view.basinWater) {
+      const basin = ev.basins.find((b) => b.tile === i);
+      const filled = basin && basin.status === 'filled';
+      view.basinWater.visible = reached;
+      const targetY = filled ? 0.52 : 0.34;
+      const fromY = view.basinWater.position.y;
+      tween(0.7, (t) => { view.basinWater.position.y = fromY + (targetY - fromY) * easeOut(t); });
+    }
+  });
+  refreshSpray(ev);
+  return ev;
+}
+function showScreen(name) {
+  screen = name;
+  $('menu').classList.toggle('hidden', name !== 'menu');
+  $('hud').classList.toggle('hidden', !(name === 'playing' || name === 'paused' || name === 'win'));
+  $('controls').classList.toggle('hidden', !(name === 'playing' || name === 'paused'));
+  $('pause').classList.toggle('hidden', name !== 'paused');
+  $('win').classList.toggle('hidden', name !== 'win');
+  if (name === 'menu') { $('readout').classList.add('hidden'); buildMenu(); }
+}
+
+// ------------------------------------------------------------- menu
+const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
+function buildMenu() {
+  const wrap = $('bath-cards');
+  wrap.innerHTML = '';
+  P.LEVELS.forEach((lv) => {
+    const unlocked = UNLOCK_ALL || lv.n <= save.unlocked;
+    const card = document.createElement('button');
+    card.className = 'bath-card';
+    card.disabled = !unlocked;
+    const rank = save.ranks[lv.n];
+    card.innerHTML = `
+      ${rank ? `<span class="card-rank">${rank}</span>` : ''}
+      <div class="card-num">BATH ${ROMAN[lv.n - 1]}</div>
+      <div class="card-name">${unlocked ? lv.name : 'Sealed bath'}</div>
+      <div class="card-hall">${unlocked ? lv.hall : 'Keep the earlier baths first'}</div>`;
+    card.addEventListener('click', () => { ensureAudio(); sfx.click(); startLevel(lv.n); });
+    card.addEventListener('mouseenter', () => sfx.hover());
+    wrap.appendChild(card);
+  });
+  systemChips($('menu-systems'), null);
+  const next = P.LEVELS.find((lv) => !save.ranks[lv.n] && (UNLOCK_ALL || lv.n <= save.unlocked));
+  $('continue-label').textContent = next
+    ? (next.n === 1 && !save.ranks[1] ? 'Enter the baths' : `Continue — Bath ${ROMAN[next.n - 1]}`)
+    : 'Survey the baths again';
+  $('btn-continue').onclick = () => {
+    ensureAudio(); sfx.click();
+    startLevel(next ? next.n : 1);
+  };
+}
+
+// ------------------------------------------------------------- game flow
+function startLevel(n) {
+  const level = P.LEVELS.find((lv) => lv.n === n) || P.LEVELS[0];
+  current = { level, state: P.createState(level) };
+  selected = null; hovered = null;
+  buildBoard(level);
+  $('plaque-title').textContent = level.name;
+  $('plaque-sub').textContent = `${level.hall} · Bath ${ROMAN[level.n - 1]} · par ${level.par}`;
+  $('plaque-hint').textContent = level.hint;
+  systemChips($('systems'), level);
+  updatePips();
+  refreshWater();
+  readoutFor(null);
+  showScreen('playing');
+}
+function restart() {
+  if (!current) return;
+  startLevel(current.level.n);
+  toast('The bath is surveyed again. Every stone is back where the morning found it.', 2200);
+}
+let trauma = 0;
+function shake(amount) {
+  if (settings.flashing) amount *= 0.35;
+  trauma = Math.min(1, trauma + amount * (settings.shake / 100));
+}
+function doTurn(x, y, dir = 1) {
+  if (!current || screen !== 'playing') return { ok: false, message: 'No bath is open.' };
+  ensureAudio();
+  const res = P.turn(current.state, x, y, dir);
+  if (!res.ok) {
+    sfx.denied();
+    toast(res.message);
+    shake(0.12);
+    return res;
+  }
+  sfx.grind();
+  const view = tileViews[res.tile];
+  const from = view.rotor.rotation.y;
+  const to = from - dir * Math.PI / 2;
+  tween(0.38, (t) => { view.rotor.rotation.y = from + (to - from) * easeInOut(t); },
+    () => { view.rotor.rotation.y = -current.state.rots[res.tile] * Math.PI / 2; });
+  selected = res.tile;
+  updatePips();
+  refreshWater();
+  readoutFor(selected);
+  if (res.silted) toast(res.message);
+  return res;
+}
+function doSluice() {
+  if (!current || screen !== 'playing') return { ok: false, message: 'No bath is open.' };
+  ensureAudio();
+  const res = P.openSluice(current.state);
+  if (!res.ok) {
+    sfx.leak();
+    toast(res.message, 4200);
+    shake(0.3);
+    refreshWater();
+    return res;
+  }
+  sfx.win();
+  shake(0.18);
+  splashBurst();
+  refreshWater();
+  const lv = current.level;
+  const prev = save.ranks[lv.n];
+  const order = { S: 3, A: 2, B: 1 };
+  if (!prev || order[res.rank] > order[prev]) save.ranks[lv.n] = res.rank;
+  save.unlocked = Math.max(save.unlocked, Math.min(P.LEVELS.length, lv.n + 1));
+  persist();
+  $('win-rank').textContent = res.rank;
+  $('win-title').textContent = 'Every basin fills clean';
+  $('win-detail').textContent =
+    `${lv.name} is kept in ${current.state.turnsUsed} turns against par ${lv.par}. ` +
+    (res.rank === 'S' ? 'Not one turn wasted — the laurel is yours.'
+      : res.rank === 'A' ? 'One turn over par. The bathkeeper nods, almost smiling.'
+        : 'The water runs true, if the long way round.');
+  $('btn-next').style.display = lv.n < P.LEVELS.length ? '' : 'none';
+  setTimeout(() => { if (current && current.state.won) showScreen('win'); }, 1050);
+  toast(res.message, 2600);
+  return res;
+}
+
+// ------------------------------------------------------------- input
+const raycaster = new THREE.Raycaster();
+const pointer = new THREE.Vector2();
+function pickTile(event) {
+  pointer.x = (event.clientX / window.innerWidth) * 2 - 1;
+  pointer.y = -(event.clientY / window.innerHeight) * 2 + 1;
+  raycaster.setFromCamera(pointer, camera);
+  const slabs = tileViews.map((v) => v.slab).filter(Boolean);
+  const hits = raycaster.intersectObjects(slabs, false);
+  if (hits.length) return hits[0].object.userData.tileIndex;
+  // generous fallback: nearest tile centre within reach of the ray
+  let best = null; let bestDist = 0.85;
+  tileViews.forEach((view, i) => {
+    const p = view.group.position.clone(); p.y = 0.25;
+    const d = raycaster.ray.distanceToPoint(p);
+    if (d < bestDist) { bestDist = d; best = i; }
+  });
+  return best;
+}
+renderer.domElement.addEventListener('pointermove', (event) => {
+  if (screen !== 'playing') return;
+  hovered = pickTile(event);
+  renderer.domElement.style.cursor = hovered !== null ? 'pointer' : 'default';
+  readoutFor(hovered !== null ? hovered : selected);
+});
+renderer.domElement.addEventListener('pointerdown', (event) => {
+  ensureAudio();
+  if (screen !== 'playing') return;
+  const i = pickTile(event);
+  if (i === null) return;
+  const t = current.level.tiles[i];
+  selected = i;
+  readoutFor(i);
+  const dir = (event.button === 2 || event.shiftKey) ? -1 : 1;
+  doTurn(t.x, t.y, dir);
+});
+renderer.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
+
+function moveSelection(dx, dy) {
+  if (!current) return;
+  const tiles = current.level.tiles;
+  if (selected === null) {
+    selected = tiles.findIndex((t) => !t.fixed && t.type !== 'basin');
+  } else {
+    const cur = tiles[selected];
+    let best = null; let bestScore = Infinity;
+    tiles.forEach((t, i) => {
+      if (i === selected) return;
+      const vx = t.x - cur.x; const vy = t.y - cur.y;
+      const along = vx * dx + vy * dy;
+      if (along <= 0) return;
+      const score = along * 2 + Math.abs(vx * dy - vy * dx) * 3;
+      if (score < bestScore) { bestScore = score; best = i; }
+    });
+    if (best !== null) selected = best;
+  }
+  readoutFor(selected);
+  sfx.hover();
+}
+window.addEventListener('keydown', (event) => {
+  if (event.repeat && event.code === 'Space') { event.preventDefault(); return; }
+  ensureAudio();
+  const k = event.key;
+  if (k === 'm' || k === 'M') { toggleMute(); return; }
+  if (screen === 'menu') {
+    if (k === 'Enter') $('btn-continue').click();
+    return;
+  }
+  if (screen === 'win') {
+    if (k === 'Enter' && current.level.n < P.LEVELS.length) startLevel(current.level.n + 1);
+    if (k === 'Escape') showScreen('menu');
+    return;
+  }
+  if (k === 'p' || k === 'P' || k === 'Escape') {
+    if (screen === 'playing') showScreen('paused');
+    else if (screen === 'paused') showScreen('playing');
+    return;
+  }
+  if (screen !== 'playing') return;
+  if (k === 'ArrowLeft') { moveSelection(-1, 0); event.preventDefault(); }
+  else if (k === 'ArrowRight') { moveSelection(1, 0); event.preventDefault(); }
+  else if (k === 'ArrowUp') { moveSelection(0, -1); event.preventDefault(); }
+  else if (k === 'ArrowDown') { moveSelection(0, 1); event.preventDefault(); }
+  else if (k === ' ') {
+    event.preventDefault();
+    if (selected === null) moveSelection(1, 0);
+    if (selected !== null) {
+      const t = current.level.tiles[selected];
+      doTurn(t.x, t.y, event.shiftKey ? -1 : 1);
+    }
+  } else if (k === 'Enter') doSluice();
+  else if (k === 'r' || k === 'R') restart();
+});
+
+function toggleMute() {
+  settings.sound = !settings.sound;
+  $('set-sound').checked = settings.sound;
+  if (masterGain) masterGain.gain.value = settings.sound ? settings.volume / 100 * 0.9 : 0;
+  $('btn-mute').classList.toggle('muted', !settings.sound);
+  persist();
+  toast(settings.sound ? 'Sound on — stone, water and bronze.' : 'Sound off. The baths keep quiet.', 1800);
+}
+
+// buttons
+$('btn-sluice').addEventListener('click', () => doSluice());
+$('btn-restart').addEventListener('click', () => { ensureAudio(); sfx.click(); restart(); });
+$('btn-pause').addEventListener('click', () => { sfx.click(); showScreen('paused'); });
+$('btn-mute').addEventListener('click', () => { ensureAudio(); toggleMute(); });
+$('btn-menu').addEventListener('click', () => { sfx.click(); showScreen('menu'); });
+$('btn-resume').addEventListener('click', () => { sfx.click(); showScreen('playing'); });
+$('btn-pause-menu').addEventListener('click', () => { sfx.click(); showScreen('menu'); });
+$('btn-next').addEventListener('click', () => { sfx.click(); startLevel(Math.min(P.LEVELS.length, current.level.n + 1)); });
+$('btn-replay').addEventListener('click', () => { sfx.click(); restart(); });
+$('btn-win-menu').addEventListener('click', () => { sfx.click(); showScreen('menu'); });
+let overlayReturn = 'menu';
+$('btn-howto').addEventListener('click', () => {
+  ensureAudio(); sfx.click(); overlayReturn = screen;
+  $('menu').classList.add('hidden'); $('howto').classList.remove('hidden');
+  $('btn-howto-close').focus();
+});
+$('btn-howto-close').addEventListener('click', () => {
+  sfx.click(); $('howto').classList.add('hidden'); showScreen(overlayReturn);
+});
+$('btn-settings').addEventListener('click', () => {
+  ensureAudio(); sfx.click(); overlayReturn = screen;
+  $('menu').classList.add('hidden'); $('settings').classList.remove('hidden');
+  $('btn-settings-close').focus();
+});
+$('btn-settings-close').addEventListener('click', () => {
+  sfx.click(); $('settings').classList.add('hidden'); showScreen(overlayReturn);
+});
+$('set-sound').checked = settings.sound;
+$('set-volume').value = settings.volume;
+$('set-shake').value = settings.shake;
+$('set-flashing').checked = settings.flashing;
+$('btn-mute').classList.toggle('muted', !settings.sound);
+$('set-sound').addEventListener('change', (e) => {
+  settings.sound = e.target.checked; ensureAudio();
+  if (masterGain) masterGain.gain.value = settings.sound ? settings.volume / 100 * 0.9 : 0;
+  $('btn-mute').classList.toggle('muted', !settings.sound);
+  persist();
+});
+$('set-volume').addEventListener('input', (e) => {
+  settings.volume = Number(e.target.value);
+  if (masterGain && settings.sound) masterGain.gain.value = settings.volume / 100 * 0.9;
+  persist();
+});
+$('set-shake').addEventListener('input', (e) => { settings.shake = Number(e.target.value); persist(); });
+$('set-flashing').addEventListener('change', (e) => { settings.flashing = e.target.checked; persist(); });
+document.querySelectorAll('button').forEach((b) => {
+  b.addEventListener('mouseenter', () => { if (audioCtx) sfx.hover(); });
+});
+
+// ------------------------------------------------------------- camera + loop
+function layoutCamera() {
+  const aspect = window.innerWidth / window.innerHeight;
+  camera.aspect = aspect;
+  const dist = aspect < 0.75 ? 22.5 : aspect < 1.2 ? 14.5 : 10.9;
+  camera.userData.basePos = new THREE.Vector3(0, dist * 0.64, dist * 0.76);
+  camera.userData.lookX = aspect < 0.75 ? -0.35 : aspect < 1.2 ? 0 : -0.55;
+  camera.updateProjectionMatrix();
+}
+layoutCamera();
+window.addEventListener('resize', () => {
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  layoutCamera();
+});
+
+const clock = new THREE.Clock();
+let elapsed = 0;
+function animate() {
+  requestAnimationFrame(animate);
+  const rawDt = clock.getDelta();
+  const dt = Math.min(rawDt, 0.05);
+  elapsed += dt;
+  // tweens
+  for (let i = tweens.length - 1; i >= 0; i--) {
+    const tw = tweens[i];
+    tw.t += Math.min(rawDt, 0.25);
+    if (tw.t < 0) continue;
+    const t = Math.min(1, tw.t / tw.dur);
+    tw.onUpdate(t);
+    if (t >= 1) { tweens.splice(i, 1); if (tw.onDone) tw.onDone(); }
+  }
+  // camera: gentle menu sway, trauma shake in play
+  const base = camera.userData.basePos;
+  const sway = screen === 'menu' ? Math.sin(elapsed * 0.16) * 1.1 : 0;
+  trauma = Math.max(0, trauma - dt * 1.7);
+  const sh = trauma * trauma;
+  camera.position.set(
+    base.x + sway + (Math.random() - 0.5) * sh * 0.35,
+    base.y + (Math.random() - 0.5) * sh * 0.28,
+    base.z,
+  );
+  camera.lookAt(camera.userData.lookX || 0, 0.1, -0.35);
+  // water shimmer + brazier flicker
+  MAT.water.emissiveIntensity = 0.5 + Math.sin(elapsed * 2.6) * 0.12;
+  brazier.intensity = 16 + Math.sin(elapsed * 11) * 2.5 + Math.sin(elapsed * 23) * 1.5;
+  world.traverse((o) => {
+    if (o.userData.flame) {
+      const s = 0.92 + Math.sin(elapsed * 13 + o.position.x) * 0.1;
+      o.scale.set(0.55 * s, 0.8 * (2 - s) * 0.62 + 0.3, 1);
+    }
+  });
+  dust.rotation.y = elapsed * 0.008;
+  // steam rises and drifts
+  for (const s of steamSprites) {
+    const cycle = (elapsed * 0.14 + s.userData.phase) % 1;
+    s.position.y = s.userData.baseY + cycle * 1.9;
+    s.position.x = s.userData.x + Math.sin(elapsed * 0.7 + s.userData.phase * 6) * 0.16 + cycle * 0.35;
+    const sc = 0.55 + cycle * 1.15;
+    s.scale.set(sc, sc, 1);
+    s.material.opacity = 0.2 * Math.sin(cycle * Math.PI);
+  }
+  updateSpray(dt, elapsed);
+  if (burst) {
+    burst.life += dt;
+    const pos = burst.points.geometry.attributes.position;
+    for (let i = 0; i < burst.vel.length; i++) {
+      const v = burst.vel[i];
+      v[1] -= 5.2 * dt;
+      pos.setXYZ(i, pos.getX(i) + v[0] * dt, Math.max(0.3, pos.getY(i) + v[1] * dt), pos.getZ(i) + v[2] * dt);
+    }
+    pos.needsUpdate = true;
+    burst.points.material.opacity = Math.max(0, 0.95 - burst.life * 0.55);
+    if (burst.life > 1.9) { scene.remove(burst.points); burst = null; }
+  }
+  // selection ring follows + pulses
+  if (boardGroup) {
+    const ring = boardGroup.userData.selectionRing;
+    const focus = hovered !== null ? hovered : selected;
+    if (focus !== null && screen === 'playing' && tileViews[focus]) {
+      ring.visible = true;
+      const p = tileViews[focus].group.position;
+      ring.position.set(p.x, 0.44 + Math.sin(elapsed * 4) * 0.03, p.z);
+      const s = 1 + Math.sin(elapsed * 4) * 0.045;
+      ring.scale.set(s, s, 1);
+    } else ring.visible = false;
+  }
+  renderer.render(scene, camera);
+}
+
+// ------------------------------------------------------------- boot + test hook
+const startParam = Number(params.get('level'));
+if (startParam >= 1 && startParam <= P.LEVELS.length) {
+  startLevel(startParam);
+} else {
+  current = { level: P.LEVELS[0], state: P.createState(P.LEVELS[0]) };
+  buildBoard(P.LEVELS[0]);
+  refreshWater();
+  showScreen('menu');
+}
+animate();
+
+window.__bathkeeper = {
+  version: P.VERSION,
+  state() {
+    const ev = current ? P.evaluate(current.state) : null;
+    return {
+      version: P.VERSION,
+      screen,
+      level: current ? current.level.n : null,
+      turnsUsed: current ? current.state.turnsUsed : 0,
+      budget: current ? current.level.budget : 0,
+      par: current ? current.level.par : 0,
+      won: current ? current.state.won : false,
+      rank: current ? current.state.rank : null,
+      leaks: ev ? ev.leaks.length : 0,
+      basins: ev ? ev.basins.map((b) => b.status) : [],
+      rots: current ? [...current.state.rots] : [],
+      settings: { ...settings },
+    };
+  },
+  startLevel(n) { startLevel(n); return this.state(); },
+  turn(x, y, dir = 1) { return doTurn(x, y, dir); },
+  sluice() { return doSluice(); },
+  select(x, y) {
+    const i = current.level.tiles.findIndex((t) => t.x === x && t.y === y);
+    selected = i >= 0 ? i : null;
+    readoutFor(selected);
+    return selected;
+  },
+};

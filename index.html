@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Bathkeeper's Aqueduct</title>
+<meta name="description" content="A 3D Roman bathhouse channel-routing puzzle. Turn the carved stones, carry the spring to every basin with no leaks, then open the sluice.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css?v=0.1.0">
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
+</script>
+</head>
+<body>
+<div id="scene"></div>
+<div id="vignette"></div>
+
+<!-- HUD: carved marble plaque -->
+<header id="hud" class="hidden">
+  <div id="plaque">
+    <div id="plaque-head">
+      <div>
+        <div id="plaque-title">The Cold Plunge</div>
+        <div id="plaque-sub">The Frigidarium</div>
+      </div>
+      <div id="plaque-turns">
+        <span id="turns-label">Turns</span>
+        <div id="turn-pips" aria-label="Turns remaining"></div>
+      </div>
+    </div>
+    <div id="plaque-hint"></div>
+    <div id="systems" aria-label="Bound bath rules"></div>
+  </div>
+</header>
+
+<div id="toast" class="hidden" role="status"></div>
+<div id="readout" class="hidden"></div>
+
+<!-- Controls: bronze sluice lever + bathkeeper's tools -->
+<nav id="controls" class="hidden">
+  <button id="btn-sluice" class="lever-btn" title="Open the sluice (Enter)">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21v-8"/><circle cx="12" cy="8" r="3.2"/><path d="M5 21h14M7 21v-3M17 21v-3"/></svg>
+    <span>Open the sluice</span><kbd>Enter</kbd>
+  </button>
+  <div class="controls-sep"></div>
+  <button id="btn-restart" class="tool-btn" title="Survey the bath again (R)" aria-label="Restart bath"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 1 2.3 5.6M4 20v-5h5"/></svg></button>
+  <button id="btn-pause" class="tool-btn" title="Pause (P)" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></svg></button>
+  <button id="btn-mute" class="tool-btn" title="Sound (M)" aria-label="Toggle sound"><svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6l-5 4H4zM16 9c1.2 1.6 1.2 4.4 0 6"/></svg></button>
+  <button id="btn-menu" class="tool-btn" title="Back to the baths" aria-label="Back to menu"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
+</nav>
+
+<!-- Menu: marble tablet over the live bathhouse -->
+<section id="menu" class="panel-wrap">
+  <div id="menu-panel" class="tablet">
+    <div class="tablet-rule"><span></span><i></i><span></span></div>
+    <h1 id="menu-title">The Bathkeeper's<br>Aqueduct</h1>
+    <p id="menu-tag">Turn the carved stones. Carry the spring to every basin.<br>Mind the leaks — then open the sluice.</p>
+    <button id="btn-continue" class="lever-btn big">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21v-8"/><circle cx="12" cy="8" r="3.2"/><path d="M5 21h14"/></svg>
+      <span id="continue-label">Enter the baths</span>
+    </button>
+    <div id="bath-cards" aria-label="Choose a bath"></div>
+    <div id="menu-systems" aria-label="Sealed bath rules"></div>
+    <div class="menu-row">
+      <button id="btn-howto" class="chip-btn">How to keep the baths</button>
+      <button id="btn-settings" class="chip-btn">Settings</button>
+    </div>
+  </div>
+</section>
+
+<section id="howto" class="panel-wrap hidden">
+  <div class="tablet narrow">
+    <h2>How to keep the baths</h2>
+    <ul class="howto-list">
+      <li><b>Turn a stone</b> — click it to turn clockwise; right-click or Shift+click turns it back. Arrow keys choose a stone, <kbd>Space</kbd> turns it, <kbd>Shift</kbd>+<kbd>Space</kbd> turns it back.</li>
+      <li><b>Each turn costs one</b> of the droplet turns on the plaque. Mortared stones never turn, and refusing costs nothing.</li>
+      <li><b>Water shows the truth.</b> Reached channels run teal; an open mouth facing a blank wall sprays. The stones never lie, and the answer is never shown.</li>
+      <li><b>Open the sluice</b> (<kbd>Enter</kbd>) when every basin is reached and nothing sprays. A failed sluice names the fault and costs nothing — keep turning while turns remain.</li>
+      <li><b>Rank</b> is laurelled by turns to spare against par: S at par, A one over, B beyond. <kbd>R</kbd> surveys again free, <kbd>P</kbd> pauses, <kbd>M</kbd> mutes.</li>
+      <li>The sealed <b>?</b> rules — pressure, sediment, the overflow drain — bind the deeper baths in time.</li>
+    </ul>
+    <button id="btn-howto-close" class="chip-btn">Back</button>
+  </div>
+</section>
+
+<section id="settings" class="panel-wrap hidden">
+  <div class="tablet narrow">
+    <h2>Settings</h2>
+    <label class="set-row"><span>Sound</span><input type="checkbox" id="set-sound" checked></label>
+    <label class="set-row"><span>Volume</span><input type="range" id="set-volume" min="0" max="100" value="80"></label>
+    <label class="set-row"><span>Screen shake</span><input type="range" id="set-shake" min="0" max="100" value="70"></label>
+    <label class="set-row"><span>Reduce flashing</span><input type="checkbox" id="set-flashing"></label>
+    <button id="btn-settings-close" class="chip-btn">Back</button>
+  </div>
+</section>
+
+<section id="pause" class="panel-wrap hidden">
+  <div class="tablet narrow">
+    <h2>The water waits</h2>
+    <p class="panel-note">The spring holds its breath. The stones keep their counsel.</p>
+    <div class="menu-row">
+      <button id="btn-resume" class="lever-btn"><span>Resume</span></button>
+      <button id="btn-pause-menu" class="chip-btn">Back to the baths</button>
+    </div>
+  </div>
+</section>
+
+<section id="win" class="panel-wrap hidden">
+  <div class="tablet narrow">
+    <div id="win-laurel" aria-hidden="true">
+      <svg viewBox="0 0 120 64"><path d="M18 56C8 40 8 20 20 6M102 56c10-16 10-36-2-50" fill="none"/><g class="leaf"><ellipse cx="14" cy="44" rx="4" ry="8" transform="rotate(-38 14 44)"/><ellipse cx="12" cy="30" rx="4" ry="8" transform="rotate(-18 12 30)"/><ellipse cx="16" cy="16" rx="4" ry="8" transform="rotate(8 16 16)"/><ellipse cx="106" cy="44" rx="4" ry="8" transform="rotate(38 106 44)"/><ellipse cx="108" cy="30" rx="4" ry="8" transform="rotate(18 108 30)"/><ellipse cx="104" cy="16" rx="4" ry="8" transform="rotate(-8 104 16)"/></g></svg>
+      <div id="win-rank">S</div>
+    </div>
+    <h2 id="win-title">Every basin fills clean</h2>
+    <p id="win-detail" class="panel-note"></p>
+    <div class="menu-row">
+      <button id="btn-next" class="lever-btn"><span>Next bath</span></button>
+      <button id="btn-replay" class="chip-btn">Survey again</button>
+      <button id="btn-win-menu" class="chip-btn">Back to the baths</button>
+    </div>
+  </div>
+</section>
+
+<script type="module" src="game.js?v=0.1.0"></script>
+</body>
+</html>
