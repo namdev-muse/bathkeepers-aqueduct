@@ -1,5 +1,16 @@
 # Devlog — The Bathkeeper's Aqueduct
 
+## v1.0.0 — M6: release (2026-12-22)
+
+Release-only bump from the playtested v0.5.0 build: no gameplay,
+feel or UI code changes. Twelve baths across twelve relit halls,
+the pressure / sediment / overflow-drain rules bound from Bath VII
+and combined in the Emperor's Bath, solver-certified pars, and
+bot gates that no-input, spam and random play all fail. Visual
+scorecard average 2.5 with no category below 2 (hero, world and
+UI at 3). The sluice is open: carry the spring to every basin,
+with no leaks.
+
 ## v0.5.0 — M5: the thermae at their peak (2026-12-22)
 
 The PEAK graphics and menu max-out. Materials first: the
