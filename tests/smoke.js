@@ -1,4 +1,4 @@
-// The Bathkeeper's Aqueduct v0.4.0 — sim smoke tests.
+// The Bathkeeper's Aqueduct v0.5.0 — sim smoke tests.
 // Ports, flow/leaks, turn legality + named denials, sluice, ranks,
 // and the three seeded depth systems proven binding by ablation:
 // each rule, switched on, changes the outcome of the same stones.
@@ -10,7 +10,7 @@ function check(name, cond, extra) {
   else { failed++; console.error('  FAIL ' + name + (extra !== undefined ? ' — ' + extra : '')); }
 }
 
-check('version is 0.4.0', P.VERSION === '0.4.0', P.VERSION);
+check('version is 0.5.0', P.VERSION === '0.5.0', P.VERSION);
 check('twelve baths at M4', P.LEVELS.length === 12);
 check('sawtooth pacing: rest beat VIII, climax XII',
   P.LEVELS[7].par < P.LEVELS[6].par && P.LEVELS[7].par < P.LEVELS[8].par

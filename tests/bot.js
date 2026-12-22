@@ -1,4 +1,4 @@
-// The Bathkeeper's Aqueduct v0.4.0 — solver + bot gates.
+// The Bathkeeper's Aqueduct v0.5.0 — solver + bot gates.
 // A BFS solver over stone rotations (tests only, never shipped to
 // players) certifies each bath's par. No-input, spam-one-stone and
 // seeded random bots must all fail: one-strategy play never clears.

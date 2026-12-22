@@ -1,4 +1,4 @@
-// The Bathkeeper's Aqueduct v0.4.0 — headless render check.
+// The Bathkeeper's Aqueduct v0.5.0 — headless render check.
 // Menu over the live bathhouse, baths start, the hook reports
 // version/state, a sluice clear works through the hook and the
 // keyboard, denials name themselves, pause/mute/settings/howto wire
@@ -26,7 +26,7 @@ try {
   await game.goto('?unlock=1');
   const { page } = game;
   let s = await page.evaluate(() => window.__bathkeeper.state());
-  check('hook reports version 0.4.0', s.version === '0.4.0', s.version);
+  check('hook reports version 0.5.0', s.version === '0.5.0', s.version);
   check('menu is the first screen', s.screen === 'menu', s.screen);
   check('menu title visible', await page.locator('#menu-title').isVisible());
   check('menu panel not clipped at 1280x720', await noClip(page, '#menu-panel'));
@@ -89,6 +89,8 @@ try {
   await page.waitForTimeout(500);
   s = await page.evaluate(() => window.__bathkeeper.state());
   check('keyboard Space turns a stone', s.turnsUsed === 1, JSON.stringify(s));
+  check('keyboard cursor mode engaged', s.inputMode === 'keyboard' && s.selected !== null, JSON.stringify(s));
+  await game.shot(path.join(SHOTS, 'bath1-cursor-1280x720.png'));
   await page.keyboard.press('Shift+Space');
   await page.waitForTimeout(500);
   s = await page.evaluate(() => window.__bathkeeper.state());
@@ -256,6 +258,10 @@ try {
   await game.shot(path.join(SHOTS, 'bath9-weak-1280x720.png'));
   res = await page.evaluate(() => window.__bathkeeper.sluice());
   check('bath 9 sluice names the weakness', !res.ok && /too weak/.test(res.message), res.message);
+  check('pressure chip counts far basin live',
+    /far basin 10\/8 stones/.test(await page.locator('#systems').innerText()),
+    await page.locator('#systems').innerText());
+  check('basin distances reported', s.basinDists.every((d) => d === 10), JSON.stringify(s.basinDists));
   await page.evaluate(() => window.__bathkeeper.startLevel(8));
   await page.waitForTimeout(650);
   await page.evaluate(() => window.__bathkeeper.turn(0, 1, 1));

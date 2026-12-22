@@ -1,4 +1,4 @@
-// The Bathkeeper's Aqueduct v0.4.0 — capture the evidence set:
+// The Bathkeeper's Aqueduct v0.5.0 — capture the evidence set:
 // menu, each bath at rest and flowing, fail + win states, and the
 // size sweep. Eye-check every capture; a green run is not a look.
 import path from 'node:path';
@@ -37,7 +37,7 @@ try {
     await game.shot(path.join(SHOTS, `bath${n}-flowing-1280x720.png`));
     if (n === 1) {
       await page.evaluate(() => window.__bathkeeper.sluice());
-      await page.waitForTimeout(1500);
+      await page.waitForTimeout(4500);
       await game.shot(path.join(SHOTS, 'win-1280x720.png'));
     }
   }
@@ -66,6 +66,21 @@ try {
   await page.evaluate(() => window.__bathkeeper.sluice());
   await page.waitForTimeout(600);
   await game.shot(path.join(SHOTS, 'bath9-weak-1280x720.png'));
+  // keyboard cursor evidence
+  await page.evaluate(() => window.__bathkeeper.startLevel(12));
+  await page.waitForTimeout(700);
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowDown');
+  await page.waitForTimeout(400);
+  await game.shot(path.join(SHOTS, 'bath12-cursor-1280x720.png'));
+  // silted stone evidence (VIII, twice-turned)
+  await page.evaluate(() => window.__bathkeeper.startLevel(8));
+  await page.waitForTimeout(700);
+  await page.evaluate(() => window.__bathkeeper.turn(0, 1, 1));
+  await page.waitForTimeout(600);
+  await page.evaluate(() => window.__bathkeeper.turn(0, 1, 1));
+  await page.waitForTimeout(600);
+  await game.shot(path.join(SHOTS, 'bath8-silted-1280x720.png'));
   // motion sequence: one stone mid-turn
   await page.evaluate(() => window.__bathkeeper.startLevel(1));
   await page.waitForTimeout(700);
