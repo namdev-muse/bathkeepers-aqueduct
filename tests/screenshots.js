@@ -1,4 +1,4 @@
-// The Bathkeeper's Aqueduct v0.1.0 — capture the evidence set:
+// The Bathkeeper's Aqueduct v0.2.0 — capture the evidence set:
 // menu, each bath at rest and flowing, fail + win states, and the
 // size sweep. Eye-check every capture; a green run is not a look.
 import path from 'node:path';
@@ -9,6 +9,9 @@ const SOLUTIONS = {
   1: [[0, 1, -1], [1, 1, 1], [1, 2, -1], [2, 2, -1], [3, 2, -1]],
   2: [[0, 2, -1], [1, 2, -1], [2, 2, -1], [2, 1, 1], [3, 2, 1], [3, 3, 1]],
   3: [[1, 2, 1], [2, 1, 1], [2, 2, -1], [3, 1, 1], [3, 2, 1], [4, 2, -1]],
+  4: [[0, 2, -1], [1, 2, 1], [2, 0, -1], [3, 0, 1], [3, 2, -1], [4, 2, -1], [5, 2, 1], [5, 3, 1]],
+  5: [[1, 2, 1], [2, 2, 1], [4, 2, 1], [4, 2, 1], [4, 1, 1], [4, 3, -1]],
+  6: [[2, 2, -1], [2, 2, -1], [3, 1, 1], [3, 3, 1], [4, 2, 1], [4, 3, -1], [5, 3, -1]],
 };
 
 const game = await launchGame({ width: 1280, height: 720 });
@@ -16,7 +19,7 @@ try {
   const { page } = game;
   await game.goto('?unlock=1');
   await game.shot(path.join(SHOTS, 'menu-1280x720.png'));
-  for (const n of [1, 2, 3]) {
+  for (const n of [1, 2, 3, 4, 5, 6]) {
     await page.evaluate((lv) => window.__bathkeeper.startLevel(lv), n);
     await page.waitForTimeout(800);
     await game.shot(path.join(SHOTS, `bath${n}-1280x720.png`));

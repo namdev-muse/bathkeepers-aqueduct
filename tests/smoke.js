@@ -1,4 +1,4 @@
-// The Bathkeeper's Aqueduct v0.1.0 — sim smoke tests.
+// The Bathkeeper's Aqueduct v0.2.0 — sim smoke tests.
 // Ports, flow/leaks, turn legality + named denials, sluice, ranks,
 // and the three seeded depth systems proven binding by ablation:
 // each rule, switched on, changes the outcome of the same stones.
@@ -10,8 +10,18 @@ function check(name, cond, extra) {
   else { failed++; console.error('  FAIL ' + name + (extra !== undefined ? ' — ' + extra : '')); }
 }
 
-check('version is 0.1.0', P.VERSION === '0.1.0', P.VERSION);
-check('three baths at M1', P.LEVELS.length === 3);
+check('version is 0.2.0', P.VERSION === '0.2.0', P.VERSION);
+check('six baths at M2', P.LEVELS.length === 6);
+check('bath IV is the long arcade (7 wide, decoy grates)',
+  P.LEVELS[3].w === 7 && P.LEVELS[3].tiles.filter((t) => t.type === 'cap').length >= 3);
+check('bath V has two tees and three basins',
+  P.LEVELS[4].tiles.filter((t) => t.type === 'tee').length === 2
+  && P.LEVELS[4].tiles.filter((t) => t.type === 'basin').length === 3);
+check('bath VI cross is mortared (turning it would do nothing)',
+  P.LEVELS[5].tiles.some((t) => t.type === 'cross' && t.fixed));
+check('every hall is its own place',
+  new Set(P.LEVELS.map((l) => l.hall)).size === 6);
+check('bath I hint teaches turning back', /Right-click turns a stone back/.test(P.LEVELS[0].hint));
 check('three depth systems seeded', P.SYSTEMS.length === 3
   && P.SYSTEMS.map((s) => s.id).join() === 'pressure,sediment,overflow');
 

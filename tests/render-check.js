@@ -1,4 +1,4 @@
-// The Bathkeeper's Aqueduct v0.1.0 — headless render check.
+// The Bathkeeper's Aqueduct v0.2.0 — headless render check.
 // Menu over the live bathhouse, baths start, the hook reports
 // version/state, a sluice clear works through the hook and the
 // keyboard, denials name themselves, pause/mute/settings/howto wire
@@ -26,11 +26,11 @@ try {
   await game.goto('?unlock=1');
   const { page } = game;
   let s = await page.evaluate(() => window.__bathkeeper.state());
-  check('hook reports version 0.1.0', s.version === '0.1.0', s.version);
+  check('hook reports version 0.2.0', s.version === '0.2.0', s.version);
   check('menu is the first screen', s.screen === 'menu', s.screen);
   check('menu title visible', await page.locator('#menu-title').isVisible());
   check('menu panel not clipped at 1280x720', await noClip(page, '#menu-panel'));
-  check('three bath cards offered', await page.locator('.bath-card').count() === 3);
+  check('six bath cards offered', await page.locator('.bath-card').count() === 6);
   check('sealed system chips shown in menu',
     (await page.locator('#menu-systems .system-chip').count()) === 3);
   await game.shot(path.join(SHOTS, 'menu-1280x720.png'));
@@ -148,6 +148,39 @@ try {
   s = await page.evaluate(() => window.__bathkeeper.state());
   check('mortared refusal is free', s.turnsUsed === 0, JSON.stringify(s));
   await game.shot(path.join(SHOTS, 'bath3-1280x720.png'));
+
+  // baths IV-VI: relit halls start, bath IV solution line flows
+  await page.evaluate(() => window.__bathkeeper.startLevel(4));
+  await page.waitForTimeout(700);
+  s = await page.evaluate(() => window.__bathkeeper.state());
+  check('bath 4 starts in the laconicum', s.level === 4 && s.hall === 'The Laconicum', JSON.stringify(s));
+  await game.shot(path.join(SHOTS, 'bath4-1280x720.png'));
+  const line4 = [[0, 2, -1], [1, 2, 1], [2, 0, -1], [3, 0, 1], [3, 2, -1], [4, 2, -1], [5, 2, 1], [5, 3, 1]];
+  for (const [x, y, d] of line4) {
+    res = await page.evaluate(([tx, ty, td]) => window.__bathkeeper.turn(tx, ty, td), [x, y, d]);
+    if (!res.ok) check(`bath4 turn (${x},${y}) accepted`, false, res.message);
+    await page.waitForTimeout(450);
+  }
+  s = await page.evaluate(() => window.__bathkeeper.state());
+  check('bath 4 solution line at par, basin filled, no leaks',
+    s.turnsUsed === s.par && s.leaks === 0 && s.basins.every((b) => b === 'filled'), JSON.stringify(s));
+  await game.shot(path.join(SHOTS, 'bath4-flowing-1280x720.png'));
+  res = await page.evaluate(() => window.__bathkeeper.sluice());
+  check('bath 4 sluice wins rank S', res.ok && res.rank === 'S', res.message);
+  await page.waitForTimeout(1300);
+  await page.click('#btn-next');
+  await page.waitForTimeout(700);
+  s = await page.evaluate(() => window.__bathkeeper.state());
+  check('next bath is V in the natatio', s.level === 5 && s.hall === 'The Natatio', JSON.stringify(s));
+  check('bath 5 has three basins', s.basins.length === 3, JSON.stringify(s));
+  await game.shot(path.join(SHOTS, 'bath5-1280x720.png'));
+  await page.evaluate(() => window.__bathkeeper.startLevel(6));
+  await page.waitForTimeout(700);
+  s = await page.evaluate(() => window.__bathkeeper.state());
+  check('bath 6 starts in the palaestra', s.level === 6 && s.hall === 'The Palaestra', JSON.stringify(s));
+  res = await page.evaluate(() => window.__bathkeeper.turn(3, 2, 1));
+  check('mortared palaestra cross refused by name', !res.ok && /mortared/.test(res.message), res.message);
+  await game.shot(path.join(SHOTS, 'bath6-1280x720.png'));
 
   // size sweep: ultrawide + portrait, menu and play, no clipping
   await page.setViewportSize({ width: 2560, height: 1080 });
