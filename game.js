@@ -1,9 +1,9 @@
-// The Bathkeeper's Aqueduct v0.4.0 — Roman thermae at dusk.
+// The Bathkeeper's Aqueduct v0.5.0 — Roman thermae at dusk.
 // Turn the carved channel stones, carry the spring to every basin
 // with no leaks, then open the sluice. The sim lives in physics.js;
 // this file is the bathhouse: stone, bronze, mosaic and steam.
 import * as THREE from 'three';
-import * as P from './physics.js?v=0.4.0';
+import * as P from './physics.js?v=0.5.0';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -113,8 +113,11 @@ scene.add(sun);
 const fill = new THREE.DirectionalLight(0x7fb8c9, 0.5);
 fill.position.set(8, 6, 9);
 scene.add(fill);
+const rim = new THREE.DirectionalLight(0xffc490, 0.85);
+rim.position.set(3, 7, -11);
+scene.add(rim);
 const brazier = new THREE.PointLight(0xff8a3d, 18, 16, 1.8);
-brazier.position.set(5.6, 1.6, 3.4);
+brazier.position.set(6.7, 1.6, 2.7);
 scene.add(brazier);
 let brazierBase = 16;
 
@@ -216,24 +219,70 @@ let seed = 7;
 const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
 
 const travertineTex = canvasTexture(256, 256, (g, w, h) => {
-  g.fillStyle = '#e6d3ac'; g.fillRect(0, 0, w, h);
-  for (let i = 0; i < 90; i++) {
-    g.strokeStyle = `rgba(${150 + rnd() * 60},${115 + rnd() * 40},${70 + rnd() * 30},${0.12 + rnd() * 0.2})`;
-    g.lineWidth = 1 + rnd() * 2.4;
-    g.beginPath();
-    const y = rnd() * h;
-    g.moveTo(0, y);
-    g.bezierCurveTo(w * 0.3, y + (rnd() - 0.5) * 14, w * 0.7, y + (rnd() - 0.5) * 14, w, y);
+  g.fillStyle = '#e2cda4'; g.fillRect(0, 0, w, h);
+  // broad mineral blotches, never long grain lines (M5: the old
+  // horizontal streaks stretched into wood grain on big surfaces)
+  for (let i = 0; i < 46; i++) {
+    const x = rnd() * w; const y = rnd() * h; const r = 18 + rnd() * 52;
+    const grad = g.createRadialGradient(x, y, 2, x, y, r);
+    const warm = rnd() > 0.5;
+    grad.addColorStop(0, warm ? 'rgba(196,158,102,0.20)' : 'rgba(240,226,194,0.22)');
+    grad.addColorStop(1, 'rgba(220,196,150,0)');
+    g.fillStyle = grad;
+    g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+  }
+  // short broken veins
+  for (let i = 0; i < 60; i++) {
+    g.strokeStyle = `rgba(${150 + rnd() * 50},${116 + rnd() * 34},${72 + rnd() * 26},${0.10 + rnd() * 0.16})`;
+    g.lineWidth = 0.8 + rnd() * 1.4;
+    const x = rnd() * w; const y = rnd() * h; const a = rnd() * Math.PI;
+    const len = 14 + rnd() * 42;
+    g.beginPath(); g.moveTo(x, y);
+    g.quadraticCurveTo(x + Math.cos(a) * len / 2, y + Math.sin(a) * len / 2 + (rnd() - 0.5) * 8,
+      x + Math.cos(a) * len, y + Math.sin(a) * len);
     g.stroke();
   }
-  for (let i = 0; i < 500; i++) {
-    g.fillStyle = `rgba(120,92,55,${0.05 + rnd() * 0.12})`;
+  // pitted pores: travertine's signature
+  for (let i = 0; i < 900; i++) {
+    g.fillStyle = `rgba(122,94,56,${0.06 + rnd() * 0.16})`;
+    g.beginPath();
+    g.ellipse(rnd() * w, rnd() * h, 0.8 + rnd() * 2.2, 0.6 + rnd() * 1.2, rnd() * 3, 0, Math.PI * 2);
+    g.fill();
+  }
+  for (let i = 0; i < 260; i++) {
+    g.fillStyle = `rgba(255,248,228,${0.08 + rnd() * 0.14})`;
     g.fillRect(rnd() * w, rnd() * h, 1.6, 1.6);
   }
 });
+// fluted marble for columns: vertical light/shade ribs over stone
+const columnTex = canvasTexture(256, 256, (g, w, h) => {
+  g.fillStyle = '#e9d9b8'; g.fillRect(0, 0, w, h);
+  for (let x = 0; x < w; x += 32) {
+    const grad = g.createLinearGradient(x, 0, x + 32, 0);
+    grad.addColorStop(0, 'rgba(120,92,54,0.42)');
+    grad.addColorStop(0.32, 'rgba(255,250,234,0.20)');
+    grad.addColorStop(0.62, 'rgba(210,182,132,0.10)');
+    grad.addColorStop(1, 'rgba(120,92,54,0.42)');
+    g.fillStyle = grad; g.fillRect(x, 0, 32, h);
+  }
+  for (let i = 0; i < 420; i++) {
+    g.fillStyle = `rgba(130,100,60,${0.05 + rnd() * 0.1})`;
+    g.fillRect(rnd() * w, rnd() * h, 1.5, 2.6);
+  }
+});
+columnTex.repeat.set(3, 1);
+// large-surface stone: tiled repeat so nothing stretches
+function tiledStone(rx, ry, color = 0xffffff) {
+  const tex = travertineTex.clone();
+  tex.needsUpdate = true;
+  tex.repeat.set(rx, ry);
+  return new THREE.MeshStandardMaterial({ map: tex, color, roughness: 0.9 });
+}
+// muted mosaic: sand field, dusty teal/terracotta accents, grout
 const mosaicTex = canvasTexture(512, 512, (g, w, h) => {
-  const cols = ['#d9c49a', '#c8ab7c', '#2a6b62', '#a85a38', '#e8dcc0', '#8a6a42'];
-  const n = 16; const s = w / n;
+  const cols = ['#d8c096', '#c9ab7c', '#4d7a6e', '#a86a4c', '#e6d8b8', '#9a7c54'];
+  const n = 16; const s2 = w / n;
+  g.fillStyle = '#8a6f4c'; g.fillRect(0, 0, w, h);
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
     const ring = Math.max(Math.abs(x - n / 2 + 0.5), Math.abs(y - n / 2 + 0.5));
     let col = cols[0];
@@ -242,13 +291,48 @@ const mosaicTex = canvasTexture(512, 512, (g, w, h) => {
     else if (ring > 5) col = cols[4];
     else if ((x + y) % 2 === 0) col = cols[1];
     if ((x % 4 === 0 && y % 4 === 0)) col = cols[3];
+    // per-tessera value jitter so the field reads hand-laid
     g.fillStyle = col;
-    g.fillRect(x * s + 1, y * s + 1, s - 2, s - 2);
-    g.fillStyle = 'rgba(255,255,255,0.10)';
-    g.fillRect(x * s + 1, y * s + 1, s - 2, 4);
+    g.fillRect(x * s2 + 1.5, y * s2 + 1.5, s2 - 3, s2 - 3);
+    g.fillStyle = `rgba(${rnd() > 0.5 ? '255,246,222' : '70,48,24'},${0.04 + rnd() * 0.09})`;
+    g.fillRect(x * s2 + 1.5, y * s2 + 1.5, s2 - 3, s2 - 3);
   }
 });
-mosaicTex.repeat.set(22, 22);
+mosaicTex.repeat.set(15, 15);
+// laurel medallion inlay for empty platform cells
+const medallionTex = canvasTexture(256, 256, (g, w, h) => {
+  g.fillStyle = '#cbb086'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 500; i++) {
+    g.fillStyle = `rgba(110,82,46,${0.05 + rnd() * 0.1})`;
+    g.fillRect(rnd() * w, rnd() * h, 2, 2);
+  }
+  g.strokeStyle = '#8a6a42'; g.lineWidth = 7;
+  g.strokeRect(13, 13, w - 26, h - 26);
+  g.strokeStyle = '#4d7a6e'; g.lineWidth = 4;
+  g.strokeRect(28, 28, w - 56, h - 56);
+  const cx = w / 2; const cy = h / 2;
+  g.strokeStyle = '#7a5c30'; g.lineWidth = 5;
+  g.beginPath(); g.arc(cx, cy, 62, 0, Math.PI * 2); g.stroke();
+  // laurel leaves around the ring
+  g.fillStyle = '#5c7a3e';
+  for (let i = 0; i < 18; i++) {
+    const a = (i / 18) * Math.PI * 2;
+    g.save();
+    g.translate(cx + Math.cos(a) * 62, cy + Math.sin(a) * 62);
+    g.rotate(a + Math.PI / 2.6);
+    g.beginPath(); g.ellipse(0, 0, 7, 16, 0, 0, Math.PI * 2); g.fill();
+    g.restore();
+  }
+  // droplet heart
+  g.fillStyle = '#2a7a6e';
+  g.beginPath();
+  g.moveTo(cx, cy - 34);
+  g.bezierCurveTo(cx + 24, cy + 2, cx + 18, cy + 30, cx, cy + 30);
+  g.bezierCurveTo(cx - 18, cy + 30, cx - 24, cy + 2, cx, cy - 34);
+  g.fill();
+  g.fillStyle = 'rgba(255,255,255,0.35)';
+  g.beginPath(); g.ellipse(cx - 7, cy + 8, 5, 10, 0.4, 0, Math.PI * 2); g.fill();
+});
 const terracottaTex = canvasTexture(256, 256, (g, w, h) => {
   g.fillStyle = '#a34d2a'; g.fillRect(0, 0, w, h);
   for (let x = 0; x < w; x += 32) {
@@ -286,7 +370,8 @@ const MAT = {
   cypress: new THREE.MeshStandardMaterial({ color: 0x274435, roughness: 0.95 }),
   trunk: new THREE.MeshStandardMaterial({ color: 0x4c3822, roughness: 1 }),
   mortar: new THREE.MeshStandardMaterial({ color: 0x8d8272, roughness: 1 }),
-  basinInner: new THREE.MeshStandardMaterial({ color: 0x2c5f5a, roughness: 0.7 }),
+  basinInner: new THREE.MeshStandardMaterial({ color: 0x9a8464, roughness: 0.95 }),
+  column: new THREE.MeshStandardMaterial({ map: columnTex, color: 0xf2e2c2, roughness: 0.62 }),
 };
 
 // ------------------------------------------------------------- environment
@@ -303,41 +388,100 @@ scene.add(world);
   world.add(floor);
 
   // aqueduct arches across the back (north)
-  const archMat = new THREE.MeshStandardMaterial({ map: travertineTex, color: 0xd9c096, roughness: 0.9 });
+  const archMat = tiledStone(1.6, 3.2, 0xd9c096);
   for (let i = -3; i <= 3; i++) {
     const x = i * 4.4;
     for (const px of [x - 2.2, x + 2.2]) {
-      const pier = new THREE.Mesh(new THREE.BoxGeometry(0.9, 4.0, 0.9), archMat);
-      pier.position.set(px, 1.4, -9.6);
+      const pier = new THREE.Mesh(new THREE.BoxGeometry(0.9, 3.3, 0.9), archMat);
+      pier.position.set(px, 1.05, -10.8);
       pier.castShadow = true;
       world.add(pier);
+      const impost = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.34, 1.25), archMat);
+      impost.position.set(px, 2.72, -10.8);
+      impost.castShadow = true;
+      world.add(impost);
+      const pierBase = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.5, 1.3), archMat);
+      pierBase.position.set(px, -0.42, -10.8);
+      world.add(pierBase);
     }
-    const arch = new THREE.Mesh(new THREE.TorusGeometry(2.2, 0.42, 10, 24, Math.PI), archMat);
-    arch.position.set(x, 3.4, -9.6);
+    const arch = new THREE.Mesh(new THREE.TorusGeometry(2.2, 0.38, 10, 24, Math.PI), archMat);
+    arch.position.set(x, 2.82, -10.8);
     arch.castShadow = true;
     world.add(arch);
   }
   const channel = new THREE.Mesh(new THREE.BoxGeometry(32, 0.55, 1.15), archMat);
-  channel.position.set(0, 5.72, -9.6);
+  channel.position.set(0, 5.18, -10.8);
   world.add(channel);
   const channelWater = new THREE.Mesh(new THREE.BoxGeometry(32, 0.1, 0.7), MAT.water);
-  channelWater.position.set(0, 6.03, -9.6);
+  channelWater.position.set(0, 5.49, -10.8);
   world.add(channelWater);
+  // low sun + dusk cloud bands + far hills: layered backdrop
+  const sunDisc = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: softDotTex, color: 0xffc478, transparent: true, opacity: 0.95, depthWrite: false,
+  }));
+  sunDisc.scale.set(7.5, 7.5, 1);
+  sunDisc.position.set(-10.5, 5.4, -17);
+  world.add(sunDisc);
+  const sunCore = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: softDotTex, color: 0xffe6b8, transparent: true, opacity: 0.95, depthWrite: false,
+  }));
+  sunCore.scale.set(2.6, 2.6, 1);
+  sunCore.position.copy(sunDisc.position);
+  world.add(sunCore);
+  for (const [cx, cy, cw, op] of [[-6, 7.6, 15, 0.34], [5, 8.6, 18, 0.28], [0, 6.7, 11, 0.22], [11, 7.2, 12, 0.3]]) {
+    const cloud = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: softDotTex, color: 0xf2b48a, transparent: true, opacity: op, depthWrite: false,
+    }));
+    cloud.scale.set(cw, cw * 0.16, 1);
+    cloud.position.set(cx, cy, -18);
+    world.add(cloud);
+  }
+  const hillMat = new THREE.MeshStandardMaterial({ color: 0x5a4660, roughness: 1 });
+  for (const [hx, hw2, hh] of [[-13, 17, 3.4], [4, 22, 2.6], [15, 15, 3.9]]) {
+    const hill = new THREE.Mesh(new THREE.ConeGeometry(hw2 / 2, hh, 7), hillMat);
+    hill.scale.z = 0.32;
+    hill.position.set(hx, hh / 2 - 0.7, -15.5);
+    world.add(hill);
+  }
 
   // colonnades east + west with terracotta roofs
   for (const side of [-1, 1]) {
     for (let i = 0; i < 4; i++) {
       const z = -4.5 + i * 3;
-      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.36, 3.6, 12), MAT.marble);
-      col.position.set(side * 8.8, 1.2, z);
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.33, 3.6, 16), MAT.column);
+      col.position.set(side * 9.7, 1.2, z - 0.6);
       col.castShadow = true;
       world.add(col);
       const cap = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.24, 0.85), MAT.marble);
-      cap.position.set(side * 8.8, 3.1, z);
+      cap.position.set(side * 9.7, 3.1, z - 0.6);
       world.add(cap);
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.5, 0.3, 16), MAT.marble);
+      base.position.set(side * 9.7, -0.48, z - 0.6);
+      world.add(base);
+      // hanging bronze lantern between columns
+      if (i < 3) {
+        const lz = z + 0.9;
+        const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.55, 5), MAT.bronzeDark);
+        chain.position.set(side * 9.7, 3.0, lz);
+        world.add(chain);
+        const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.17, 0.3, 8), MAT.bronze);
+        lamp.position.set(side * 9.7, 2.62, lz);
+        world.add(lamp);
+        const glow = new THREE.Sprite(new THREE.SpriteMaterial({
+          map: softDotTex, color: 0xffb45e, transparent: true, opacity: 0.8, depthWrite: false,
+        }));
+        glow.scale.set(0.85, 0.85, 1);
+        glow.position.set(side * 9.7, 2.62, lz);
+        glow.userData.flame = true;
+        world.add(glow);
+      }
     }
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.34, 12.4), tiledStone(1, 6, 0xe2cda4));
+    beam.position.set(side * 9.7, 3.38, -0.6);
+    beam.castShadow = true;
+    world.add(beam);
     const roof = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.16, 12.4), MAT.terracotta);
-    roof.position.set(side * 8.8, 3.55, 0);
+    roof.position.set(side * 9.7, 3.72, -0.6);
     roof.rotation.z = side * -0.16;
     roof.castShadow = true;
     world.add(roof);
@@ -355,7 +499,7 @@ scene.add(world);
   }
 
   // braziers
-  for (const [x, z] of [[5.6, 3.4], [-5.9, 3.8]]) {
+  for (const [x, z] of [[6.7, 2.7], [-6.9, 3.0]]) {
     const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.3, 1.15, 8), MAT.bronzeDark);
     stand.position.set(x, -0.05, z);
     world.add(stand);
@@ -363,13 +507,69 @@ scene.add(world);
     bowl.position.set(x, 0.65, z);
     bowl.castShadow = true;
     world.add(bowl);
+    for (let k = 0; k < 7; k++) {
+      const coal = new THREE.Mesh(new THREE.SphereGeometry(0.085, 7, 6),
+        new THREE.MeshStandardMaterial({ color: 0x3a2014, emissive: 0xff6a22, emissiveIntensity: 2.2, roughness: 1 }));
+      const a = rnd() * Math.PI * 2;
+      coal.position.set(x + Math.cos(a) * 0.2, 0.82, z + Math.sin(a) * 0.2);
+      world.add(coal);
+    }
     const flame = new THREE.Sprite(new THREE.SpriteMaterial({
-      map: softDotTex, color: 0xff9a3d, transparent: true, opacity: 0.85, depthWrite: false,
+      map: softDotTex, color: 0xff8a2d, transparent: true, opacity: 0.92, depthWrite: false,
     }));
     flame.scale.set(0.55, 0.8, 1);
     flame.position.set(x, 1.12, z);
     flame.userData.flame = true;
     world.add(flame);
+  }
+}
+
+// amphora: lathe profile, two handles — the thermae's furniture
+function amphora(scale = 1) {
+  const g = new THREE.Group();
+  const pts = [];
+  for (const [r, y] of [[0.02, 0], [0.16, 0.04], [0.3, 0.28], [0.34, 0.55], [0.26, 0.86], [0.15, 1.02], [0.16, 1.16], [0.22, 1.22]]) {
+    pts.push(new THREE.Vector2(r, y));
+  }
+  const body = new THREE.Mesh(new THREE.LatheGeometry(pts, 18),
+    new THREE.MeshStandardMaterial({ color: 0xa8623c, roughness: 0.82 }));
+  const neckBand = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.03, 7, 18), MAT.bronzeDark);
+  neckBand.rotation.x = Math.PI / 2; neckBand.position.y = 1.08;
+  g.add(neckBand);
+  const bellyBand = new THREE.Mesh(new THREE.TorusGeometry(0.345, 0.022, 7, 22),
+    new THREE.MeshStandardMaterial({ color: 0x7c4526, roughness: 0.9 }));
+  bellyBand.rotation.x = Math.PI / 2; bellyBand.position.y = 0.55;
+  g.add(bellyBand);
+  body.castShadow = true;
+  g.add(body);
+  for (const side of [-1, 1]) {
+    const handle = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.035, 7, 14, Math.PI), MAT.bronzeDark);
+    handle.position.set(side * 0.24, 0.92, 0);
+    handle.rotation.z = side * Math.PI / 2;
+    g.add(handle);
+  }
+  g.scale.setScalar(scale);
+  return g;
+}
+for (const [x, z, sc] of [[-6.2, 4.6, 0.95], [6.0, 4.9, 0.8], [-7.6, -3.4, 1.05], [7.8, -4.2, 0.9]]) {
+  const a = amphora(sc);
+  a.position.set(x, -0.62, z);
+  world.add(a);
+}
+// laurel planters flanking the approach
+for (const side of [-1, 1]) {
+  const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.36, 0.62, 14),
+    new THREE.MeshStandardMaterial({ map: terracottaTex, roughness: 0.9 }));
+  pot.position.set(side * 5.1, -0.31, 5.3);
+  pot.castShadow = true;
+  world.add(pot);
+  for (let k = 0; k < 9; k++) {
+    const leafBall = new THREE.Mesh(new THREE.SphereGeometry(0.3 + rnd() * 0.16, 8, 7),
+      new THREE.MeshStandardMaterial({ color: k % 2 ? 0x3d6038 : 0x4d7042, roughness: 1 }));
+    const a = rnd() * Math.PI * 2;
+    leafBall.position.set(side * 5.1 + Math.cos(a) * 0.3, 0.28 + rnd() * 0.5, 5.3 + Math.sin(a) * 0.3);
+    leafBall.castShadow = true;
+    world.add(leafBall);
   }
 }
 
@@ -401,6 +601,7 @@ let current = null; // { level, state }
 let screen = 'menu';
 let selected = null; // tile index
 let hovered = null;
+let inputMode = 'mouse'; // 'keyboard' shows the bracket cursor
 
 const tweens = [];
 function tween(dur, onUpdate, onDone, delay = 0) {
@@ -443,18 +644,54 @@ function buildBoard(level) {
   // raised travertine platform with a mosaic apron
   const pw = level.w * TILE + 1.5; const pd = level.h * TILE + 1.5;
   const platform = new THREE.Mesh(new THREE.BoxGeometry(pw, 0.62, pd),
-    new THREE.MeshStandardMaterial({ map: travertineTex, color: 0xdcc49c, roughness: 0.9 }));
+    tiledStone(Math.max(2, pw / 1.7), Math.max(2, pd / 1.7), 0xdcc49c));
   platform.position.y = -0.32;
   platform.receiveShadow = true; platform.castShadow = true;
   boardGroup.add(platform);
-  const apron = new THREE.Mesh(new THREE.BoxGeometry(pw + 0.5, 0.14, pd + 0.5),
-    new THREE.MeshStandardMaterial({ map: mosaicTex, roughness: 0.85 }));
-  apron.position.y = -0.56;
+  // stepped plinth + bronze edge line: the board is furniture, not a slab
+  const step = new THREE.Mesh(new THREE.BoxGeometry(pw + 0.42, 0.2, pd + 0.42),
+    tiledStone(Math.max(2, pw / 1.7), Math.max(2, pd / 1.7), 0xcbb086));
+  step.position.y = -0.52;
+  step.receiveShadow = true; step.castShadow = true;
+  boardGroup.add(step);
+  const apronTex = mosaicTex.clone(); apronTex.needsUpdate = true;
+  apronTex.repeat.set(Math.max(3, pw / 1.15), Math.max(3, pd / 1.15));
+  const apron = new THREE.Mesh(new THREE.BoxGeometry(pw + 0.95, 0.13, pd + 0.95),
+    new THREE.MeshStandardMaterial({ map: apronTex, roughness: 0.85 }));
+  apron.position.y = -0.63;
   apron.receiveShadow = true;
   boardGroup.add(apron);
+  for (const [cx, cz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+    const finial = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), MAT.bronze);
+    finial.position.set(cx * (pw / 2 - 0.05), 0.08, cz * (pd / 2 - 0.05));
+    finial.castShadow = true;
+    boardGroup.add(finial);
+    const finialBase = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, 0.14, 10), MAT.bronzeDark);
+    finialBase.position.set(cx * (pw / 2 - 0.05), -0.03, cz * (pd / 2 - 0.05));
+    boardGroup.add(finialBase);
+  }
+  const runner = new THREE.Mesh(new THREE.BoxGeometry(pw - 0.7, 0.035, 0.52),
+    new THREE.MeshStandardMaterial({ map: apronTex, roughness: 0.85 }));
+  runner.position.set(0, 0.005, pd / 2 - 0.42);
+  runner.receiveShadow = true;
+  boardGroup.add(runner);
+  // bathkeeper's kit on the platform margin: oil flask + folded cloth
+  const flask = amphora(0.34);
+  flask.position.set(pw / 2 - 0.55, -0.01, pd / 2 - 0.5);
+  boardGroup.add(flask);
+  const cloth = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.1, 0.44),
+    new THREE.MeshStandardMaterial({ color: 0xe8e0cc, roughness: 1 }));
+  cloth.position.set(-pw / 2 + 0.62, 0.04, pd / 2 - 0.48);
+  cloth.rotation.y = 0.35;
+  cloth.castShadow = true;
+  boardGroup.add(cloth);
+  const clothStripe = new THREE.Mesh(new THREE.BoxGeometry(0.63, 0.105, 0.1),
+    new THREE.MeshStandardMaterial({ color: 0xa3542e, roughness: 1 }));
+  clothStripe.position.copy(cloth.position); clothStripe.rotation.y = 0.35;
+  boardGroup.add(clothStripe);
   // empty-cell insets so the grid reads even where no stone sits
   const insetGeo = new THREE.BoxGeometry(TILE * 0.94, 0.05, TILE * 0.94);
-  const insetMat = new THREE.MeshStandardMaterial({ color: 0xb3945f, roughness: 0.95 });
+  const insetMat = new THREE.MeshStandardMaterial({ map: medallionTex, roughness: 0.9 });
   for (let y = 0; y < level.h; y++) for (let x = 0; x < level.w; x++) {
     if (P.tileAt(level, x, y)) continue;
     const inset = new THREE.Mesh(insetGeo, insetMat);
@@ -527,17 +764,32 @@ function buildBoard(level) {
       rimTop.castShadow = true;
       group.add(rimTop);
       const inner = new THREE.Mesh(new THREE.CylinderGeometry(0.47, 0.4, 0.4, 20, 1, true),
-        new THREE.MeshStandardMaterial({ color: 0x2c5f5a, roughness: 0.7, side: THREE.DoubleSide }));
+        new THREE.MeshStandardMaterial({ map: medallionTex, color: 0xbfae90, roughness: 0.9, side: THREE.DoubleSide }));
       inner.position.y = 0.38;
       group.add(inner);
       const basinFloor = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.05, 20), MAT.basinInner);
       basinFloor.position.y = 0.2;
       group.add(basinFloor);
-      const water = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.05, 20), MAT.water);
+      const basinWaterMat = MAT.water.clone();
+      basinWaterMat.roughness = 0.42; basinWaterMat.metalness = 0;
+      const water = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.05, 20),
+        basinWaterMat);
       water.position.y = 0.3;
       water.visible = false;
       group.add(water);
       view.basinWater = water;
+      const foam = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.028, 7, 26),
+        new THREE.MeshStandardMaterial({ color: 0xeafaf4, transparent: true, opacity: 0, roughness: 0.4 }));
+      foam.rotation.x = Math.PI / 2;
+      foam.position.y = 0.56;
+      group.add(foam);
+      view.foam = foam;
+      // bronze lion-ring on the rim above the mouth
+      const mouthDir = DIR_VEC[tile.rot === undefined ? 3 : (3 + tile.rot) % 4];
+      const lionRing = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.028, 7, 16), MAT.bronze);
+      lionRing.position.set(mouthDir.x * 0.52, 0.52, mouthDir.z * 0.52);
+      if (mouthDir.x !== 0) lionRing.rotation.y = Math.PI / 2;
+      group.add(lionRing);
       // mouth channel toward its port (basins never turn)
       rotor.rotation.y = -tile.rot * Math.PI / 2;
       rotor.add(channelArm(3, MAT.groove, 0.34, 0.07, 0.24));
@@ -552,7 +804,7 @@ function buildBoard(level) {
         }));
         s.position.set(p.x + (rnd() - 0.5) * 0.5, 0.85 + k * 0.34, p.z + (rnd() - 0.5) * 0.5);
         s.scale.set(0.65, 0.65, 1);
-        s.userData = { baseY: 0.8, phase: rnd() * Math.PI * 2, x: s.position.x, z: s.position.z };
+        s.userData = { baseY: 0.8, phase: rnd() * Math.PI * 2, x: s.position.x, z: s.position.z, basin: i, heat: 0 };
         steamSprites.push(s);
         boardGroup.add(s);
       }
@@ -566,19 +818,51 @@ function buildBoard(level) {
       slab.userData.tileIndex = i;
       rotor.add(slab);
       view.slab = slab;
-      // carved groove + water for every base port
+      // chamfered top plate + carved border: authored stone, not a box
+      const topPlate = new THREE.Mesh(new THREE.BoxGeometry(TILE * 0.88, 0.05, TILE * 0.88),
+        tile.fixed ? MAT.stoneMortared : MAT.marble);
+      topPlate.position.y = 0.245;
+      topPlate.receiveShadow = true;
+      rotor.add(topPlate);
+      // carved groove + water for every base port, with raised rails,
+      // a bronze chevron pointing out of the mouth and mouth posts so
+      // every port direction reads at play distance (M4 playtest)
       for (const d of P.BASE_PORTS[tile.type]) {
-        rotor.add(channelArm(d, MAT.groove, 0.36, 0.07, 0.245));
-        const arm = channelArm(d, MAT.water, 0.26, 0.055, 0.275);
+        rotor.add(channelArm(d, MAT.groove, 0.36, 0.07, 0.275));
+        const arm = channelArm(d, MAT.water, 0.26, 0.055, 0.305);
         arm.visible = false;
         rotor.add(arm);
         view.waterArms.push(arm);
+        const v = DIR_VEC[d];
+        const perp = { x: -v.z, z: v.x };
+        for (const side of [-1, 1]) {
+          const rail = channelArm(d, MAT.marble, 0.055, 0.09, 0.29);
+          rail.position.x += perp.x * side * 0.21;
+          rail.position.z += perp.z * side * 0.21;
+          rotor.add(rail);
+          const post = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 0.17, 8), MAT.bronze);
+          post.position.set(v.x * TILE * 0.47 + perp.x * side * 0.21, 0.32,
+            v.z * TILE * 0.47 + perp.z * side * 0.21);
+          post.castShadow = true;
+          rotor.add(post);
+          const postCap = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 7), MAT.bronze);
+          postCap.position.set(post.position.x, 0.425, post.position.z);
+          rotor.add(postCap);
+        }
+        const chevron = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.26, 4), MAT.bronze);
+        chevron.scale.set(1, 1, 0.35);
+        chevron.rotation.x = -Math.PI / 2; // tip toward local -Z (the mouth)
+        const holder = new THREE.Group();
+        holder.add(chevron);
+        holder.position.set(v.x * TILE * 0.34, 0.315, v.z * TILE * 0.34);
+        holder.rotation.y = -d * Math.PI / 2;
+        rotor.add(holder);
       }
       const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.23, 0.08, 16), MAT.groove);
-      hub.position.y = 0.25;
+      hub.position.y = 0.28;
       rotor.add(hub);
       const hubWater = new THREE.Mesh(new THREE.CylinderGeometry(0.155, 0.155, 0.05, 16), MAT.water);
-      hubWater.position.y = 0.29;
+      hubWater.position.y = 0.32;
       hubWater.visible = false;
       rotor.add(hubWater);
       view.waterArms.push(hubWater);
@@ -592,6 +876,17 @@ function buildBoard(level) {
           bar.position.set(0, 0.385, k * 0.13);
           rotor.add(bar);
         }
+        // spout lip on the mouth side: a drain swallows from one side only
+        const lip = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.09, 0.52), MAT.bronze);
+        lip.position.set(-TILE * 0.42, 0.3, 0);
+        lip.rotation.z = 0.22;
+        lip.castShadow = true;
+        rotor.add(lip);
+        const lipArrow = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.22, 4), MAT.bronze);
+        lipArrow.scale.z = 0.35;
+        lipArrow.rotation.z = Math.PI / 2;
+        lipArrow.position.set(-TILE * 0.3, 0.4, 0);
+        rotor.add(lipArrow);
       }
       if (tile.fixed) {
         // mortar blobs in the corners: this stone will not turn
@@ -643,6 +938,25 @@ function buildBoard(level) {
   sel.name = 'selection-ring';
   boardGroup.add(sel);
   boardGroup.userData.selectionRing = sel;
+  // keyboard cursor: four bronze corner brackets, unmistakable and
+  // independent of the mouse hover ring (M4 playtest: invisible cursor)
+  const cursor = new THREE.Group();
+  const cursorMat = new THREE.MeshStandardMaterial({
+    color: 0xffd98a, emissive: 0xa86a18, emissiveIntensity: 0.85, roughness: 0.35, metalness: 0.6,
+  });
+  for (const [cx, cz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+    const armX = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.055, 0.07), cursorMat);
+    armX.position.set(cx * TILE * 0.44, 0, cz * TILE * 0.56);
+    cursor.add(armX);
+    const armZ = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.055, 0.3), cursorMat);
+    armZ.position.set(cx * TILE * 0.56, 0, cz * TILE * 0.44);
+    cursor.add(armZ);
+  }
+  cursor.position.y = 0.5;
+  cursor.visible = false;
+  cursor.name = 'keyboard-cursor';
+  boardGroup.add(cursor);
+  boardGroup.userData.keyboardCursor = cursor;
 
   scene.add(boardGroup);
 }
@@ -673,7 +987,7 @@ function refreshSpray(ev) {
     const t = level.tiles[flood.tile];
     const p = cellPos(level, t.x, t.y);
     activeLeaks.push({
-      origin: new THREE.Vector3(p.x, 0.4, p.z),
+      origin: new THREE.Vector3(p.x, 0.55, p.z),
       dir: new THREE.Vector3(0, 0, 0),
     });
   }
@@ -759,6 +1073,7 @@ function systemChips(container, level) {
     const bound = level ? systemBound(sys, level) : false;
     const chip = document.createElement('span');
     chip.className = 'system-chip' + (bound ? ' bound' : '');
+    chip.dataset.sys = sys.id;
     let label;
     if (level) {
       // plaque: name the bound rule and its measure; unbound stays sealed
@@ -800,6 +1115,9 @@ function readoutFor(index) {
     tag = basin.status === 'filled' ? ' \u00b7 filling'
       : basin.status === 'weak' ? ' \u00b7 too weak to fill \u2014 shorten the route'
         : ' \u00b7 dry';
+    if (basin.dist !== null && current.level.rules.pressure !== null) {
+      tag += ` \u00b7 ${basin.dist} of ${current.level.rules.pressure} stones`;
+    }
   } else if (t.fixed) {
     tag = ' \u00b7 mortared';
   } else {
@@ -840,13 +1158,43 @@ function refreshWater() {
     if (view.basinWater) {
       const basin = ev.basins.find((b) => b.tile === i);
       const filled = basin && basin.status === 'filled';
+      const weak = basin && basin.status === 'weak';
       view.basinWater.visible = reached;
-      const targetY = filled ? 0.52 : 0.34;
+      // weak flow is pale, still and low; filled is bright teal and
+      // high with foam — never the same colour (M4 playtest)
+      const m = view.basinWater.material;
+      if (filled) {
+        m.color.setHex(0x128a7a); m.emissive.setHex(0x0a4f46);
+        m.emissiveIntensity = 0.72; m.opacity = 0.96;
+      } else if (weak) {
+        m.color.setHex(0x9db8a8); m.emissive.setHex(0x2c3a34);
+        m.emissiveIntensity = 0.12; m.opacity = 0.62;
+      }
+      const targetY = filled ? 0.52 : 0.33;
       const fromY = view.basinWater.position.y;
       tween(0.7, (t) => { view.basinWater.position.y = fromY + (targetY - fromY) * easeOut(t); });
+      if (view.foam) {
+        const fromO = view.foam.material.opacity;
+        const targetO = filled ? 0.85 : 0;
+        tween(0.7, (t) => { view.foam.material.opacity = fromO + (targetO - fromO) * t; });
+      }
+      for (const sp of steamSprites) {
+        if (sp.userData.basin === i) sp.userData.heat = filled ? 1 : weak ? 0.25 : 0;
+      }
     }
   });
   refreshSpray(ev);
+  // live pressure counter on the plaque chip: farthest reached basin
+  const chip = document.querySelector('#systems .system-chip[data-sys="pressure"]');
+  if (chip && current.level.rules.pressure !== null) {
+    const dists = ev.basins.map((b) => b.dist).filter((d) => d !== null);
+    const far = dists.length ? Math.max(...dists) : null;
+    const label = far === null
+      ? `Pressure \u00b7 ${current.level.rules.pressure} stones`
+      : `Pressure \u00b7 far basin ${far}/${current.level.rules.pressure} stones`;
+    chip.innerHTML = `<span class="seal">&#10003;</span>${label}`;
+    chip.classList.toggle('over', far !== null && far > current.level.rules.pressure);
+  }
   return ev;
 }
 function showScreen(name) {
@@ -904,6 +1252,8 @@ function startLevel(n) {
   systemChips($('systems'), level);
   updatePips();
   refreshWater();
+  $('toast').classList.add('hidden');
+  clearTimeout(toastTimer);
   readoutFor(null);
   showScreen('playing');
 }
@@ -946,7 +1296,7 @@ function doSluice() {
   const res = P.openSluice(current.state);
   if (!res.ok) {
     sfx.leak();
-    toast(res.message, 4200);
+    toast(res.message, 6500);
     shake(0.3);
     refreshWater();
     return res;
@@ -994,12 +1344,14 @@ function pickTile(event) {
   return best;
 }
 renderer.domElement.addEventListener('pointermove', (event) => {
+  inputMode = 'mouse';
   if (screen !== 'playing') return;
   hovered = pickTile(event);
   renderer.domElement.style.cursor = hovered !== null ? 'pointer' : 'default';
   readoutFor(hovered !== null ? hovered : selected);
 });
 renderer.domElement.addEventListener('pointerdown', (event) => {
+  inputMode = 'mouse';
   ensureAudio();
   if (screen !== 'playing') return;
   const i = pickTile(event);
@@ -1013,6 +1365,7 @@ renderer.domElement.addEventListener('pointerdown', (event) => {
 renderer.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
 
 function moveSelection(dx, dy) {
+  inputMode = 'keyboard';
   if (!current) return;
   const tiles = current.level.tiles;
   if (selected === null) {
@@ -1057,7 +1410,7 @@ window.addEventListener('keydown', (event) => {
   else if (k === 'ArrowRight') { moveSelection(1, 0); event.preventDefault(); }
   else if (k === 'ArrowUp') { moveSelection(0, -1); event.preventDefault(); }
   else if (k === 'ArrowDown') { moveSelection(0, 1); event.preventDefault(); }
-  else if (k === ' ') {
+  else if (k === ' ') { inputMode = 'keyboard';
     event.preventDefault();
     if (selected === null) moveSelection(1, 0);
     if (selected !== null) {
@@ -1135,8 +1488,8 @@ function layoutCamera() {
   const bh = current ? current.level.h : 4;
   const boardGrow = Math.max(0, bw - 5) * 0.6 + Math.max(0, bh - 4) * 0.45;
   const dist = aspect < 0.75 ? 22.5 + Math.max(0, bw - 5) * 3.4 + Math.max(0, bh - 4) * 1.2
-    : aspect < 1.2 ? 14.5 + boardGrow : 10.9 + boardGrow;
-  camera.userData.basePos = new THREE.Vector3(0, dist * 0.64, dist * 0.76);
+    : aspect < 1.2 ? 15.0 + boardGrow : 11.5 + boardGrow;
+  camera.userData.basePos = new THREE.Vector3(0, dist * 0.6, dist * 0.79);
   camera.userData.lookX = aspect < 0.75 ? -0.35 : aspect < 1.2 ? 0 : -0.55;
   camera.updateProjectionMatrix();
 }
@@ -1173,7 +1526,7 @@ function animate() {
     base.y + (Math.random() - 0.5) * sh * 0.28,
     base.z,
   );
-  camera.lookAt(camera.userData.lookX || 0, 0.1, -0.35);
+  camera.lookAt(camera.userData.lookX || 0, 0.25, -0.55);
   // water shimmer + brazier flicker
   MAT.water.emissiveIntensity = 0.5 + Math.sin(elapsed * 2.6) * 0.12;
   brazier.intensity = brazierBase + Math.sin(elapsed * 11) * 2.5 + Math.sin(elapsed * 23) * 1.5;
@@ -1189,9 +1542,9 @@ function animate() {
     const cycle = (elapsed * 0.14 + s.userData.phase) % 1;
     s.position.y = s.userData.baseY + cycle * 1.9;
     s.position.x = s.userData.x + Math.sin(elapsed * 0.7 + s.userData.phase * 6) * 0.16 + cycle * 0.35;
-    const sc = 0.55 + cycle * 1.15;
+    const sc = 0.45 + cycle * 0.85;
     s.scale.set(sc, sc, 1);
-    s.material.opacity = 0.2 * Math.sin(cycle * Math.PI);
+    s.material.opacity = 0.13 * (s.userData.heat ?? 0) * Math.sin(cycle * Math.PI);
   }
   updateSpray(dt, elapsed);
   if (burst) {
@@ -1217,6 +1570,18 @@ function animate() {
       const s = 1 + Math.sin(elapsed * 4) * 0.045;
       ring.scale.set(s, s, 1);
     } else ring.visible = false;
+    const cursor = boardGroup.userData.keyboardCursor;
+    if (cursor) {
+      const show = inputMode === 'keyboard' && selected !== null
+        && screen === 'playing' && tileViews[selected];
+      cursor.visible = !!show;
+      if (show) {
+        const p = tileViews[selected].group.position;
+        cursor.position.set(p.x, 0.52 + Math.sin(elapsed * 4) * 0.035, p.z);
+        const cs = 1 + Math.sin(elapsed * 4) * 0.03;
+        cursor.scale.set(cs, 1, cs);
+      }
+    }
   }
   renderer.render(scene, camera);
 }
@@ -1253,6 +1618,9 @@ window.__bathkeeper = {
       rules: current ? { ...current.level.rules } : null,
       basins: ev ? ev.basins.map((b) => b.status) : [],
       rots: current ? [...current.state.rots] : [],
+      selected,
+      inputMode,
+      basinDists: ev ? ev.basins.map((b) => b.dist) : [],
       settings: { ...settings },
     };
   },
@@ -1262,6 +1630,7 @@ window.__bathkeeper = {
   select(x, y) {
     const i = current.level.tiles.findIndex((t) => t.x === x && t.y === y);
     selected = i >= 0 ? i : null;
+    inputMode = 'keyboard';
     readoutFor(selected);
     return selected;
   },

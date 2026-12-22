@@ -9,7 +9,7 @@ basins.
 **Play:** https://namdev-muse.github.io/bathkeepers-aqueduct/
 
 ![The baths menu](docs/screenshots/menu-1280x720.png)
-![Bath I flowing clean](docs/screenshots/bath1-flowing-1280x720.png)
+![Bath XII flowing clean](docs/screenshots/bath12-flowing-1280x720.png)
 
 ## How to play
 
@@ -31,7 +31,7 @@ Rank is laurelled by turns to spare against par: **S** at par,
 **A** one over, **B** beyond. `R` surveys the bath again free,
 `P` pauses, `M` mutes.
 
-## The baths (v0.4.0)
+## The baths (v0.5.0)
 
 | Bath | Hall | Par | Budget |
 | --- | --- | --- | --- |
