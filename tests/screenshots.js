@@ -1,4 +1,4 @@
-// The Bathkeeper's Aqueduct v0.3.0 — capture the evidence set:
+// The Bathkeeper's Aqueduct v0.4.0 — capture the evidence set:
 // menu, each bath at rest and flowing, fail + win states, and the
 // size sweep. Eye-check every capture; a green run is not a look.
 import path from 'node:path';
@@ -12,12 +12,12 @@ const SOLUTIONS = {
   4: [[0, 2, -1], [1, 2, 1], [2, 0, -1], [3, 0, 1], [3, 2, -1], [4, 2, -1], [5, 2, 1], [5, 3, 1]],
   5: [[1, 2, 1], [2, 2, 1], [4, 2, 1], [4, 2, 1], [4, 1, 1], [4, 3, -1]],
   6: [[2, 2, -1], [2, 2, -1], [3, 1, 1], [3, 3, 1], [4, 2, 1], [4, 3, -1], [5, 3, -1]],
-  7: [[0, 2, -1], [1, 2, 1], [2, 2, 1], [2, 3, -1], [3, 3, 1], [3, 4, -1], [5, 3, -1], [5, 2, 1]],
+  7: [[2, 1, -1], [1, 2, -1], [0, 3, -1], [1, 3, 1], [1, 3, 1], [2, 3, -1], [3, 3, -1], [1, 4, -1]],
   8: [[0, 1, -1], [1, 1, 1], [1, 2, 1], [2, 2, -1], [3, 2, -1], [4, 2, 1]],
-  9: [[0, 2, -1], [1, 2, 1], [1, 2, 1], [2, 2, -1], [3, 3, 1], [3, 3, 1], [4, 2, 1], [4, 2, 1], [4, 3, -1], [5, 3, -1]],
-  10: [[1, 3, 1], [1, 2, -1], [2, 2, -1], [3, 2, -1], [3, 1, 1], [2, 1, 1], [3, 0, -1], [5, 0, 1]],
-  11: [[0, 0, -1], [1, 0, 1], [1, 0, 1], [1, 3, -1], [2, 3, 1], [2, 3, 1], [2, 4, -1], [3, 3, -1], [4, 3, 1], [4, 3, 1], [4, 2, 1]],
-  12: [[1, 2, 1], [1, 2, 1], [2, 2, 1], [2, 3, 1], [2, 3, 1], [3, 3, 1], [4, 3, -1], [5, 4, 1], [5, 4, 1], [6, 3, -1], [6, 2, 1], [6, 2, 1]],
+  9: [[0, 3, -1], [1, 3, 1], [1, 3, 1], [2, 3, -1], [3, 3, -1], [4, 3, -1], [5, 3, 1]],
+  10: [[1, 0, -1], [0, 1, -1], [1, 1, 1], [1, 1, 1], [2, 1, -1], [3, 1, 1], [1, 2, -1], [2, 3, -1]],
+  11: [[0, 3, -1], [1, 3, -1], [2, 3, -1], [3, 3, -1], [4, 3, -1], [5, 3, 1], [1, 4, 1]],
+  12: [[0, 3, -1], [1, 3, 1], [1, 3, 1], [2, 3, -1], [3, 3, -1], [4, 3, -1], [5, 3, 1], [5, 3, 1], [1, 4, -1], [5, 4, 1], [5, 4, 1]],
 };
 
 const game = await launchGame({ width: 1280, height: 720 });
@@ -47,6 +47,25 @@ try {
   await page.evaluate(() => window.__bathkeeper.sluice());
   await page.waitForTimeout(600);
   await game.shot(path.join(SHOTS, 'fail-1280x720.png'));
+  // M4 evidence: flooding split (VII) and weak long route (IX)
+  await page.evaluate(() => window.__bathkeeper.startLevel(7));
+  await page.waitForTimeout(700);
+  for (const [x, y, d] of [[0, 3, -1], [2, 3, -1], [3, 3, -1], [2, 1, -1]]) {
+    await page.evaluate(([tx, ty, td]) => window.__bathkeeper.turn(tx, ty, td), [x, y, d]);
+    await page.waitForTimeout(700);
+  }
+  await page.evaluate(() => window.__bathkeeper.sluice());
+  await page.waitForTimeout(600);
+  await game.shot(path.join(SHOTS, 'bath7-flood-1280x720.png'));
+  await page.evaluate(() => window.__bathkeeper.startLevel(9));
+  await page.waitForTimeout(700);
+  for (const [x, y, d] of [[0, 3, -1], [1, 3, -1], [1, 2, -1], [5, 2, -1]]) {
+    await page.evaluate(([tx, ty, td]) => window.__bathkeeper.turn(tx, ty, td), [x, y, d]);
+    await page.waitForTimeout(700);
+  }
+  await page.evaluate(() => window.__bathkeeper.sluice());
+  await page.waitForTimeout(600);
+  await game.shot(path.join(SHOTS, 'bath9-weak-1280x720.png'));
   // motion sequence: one stone mid-turn
   await page.evaluate(() => window.__bathkeeper.startLevel(1));
   await page.waitForTimeout(700);

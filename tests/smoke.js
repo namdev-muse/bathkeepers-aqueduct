@@ -1,4 +1,4 @@
-// The Bathkeeper's Aqueduct v0.3.0 — sim smoke tests.
+// The Bathkeeper's Aqueduct v0.4.0 — sim smoke tests.
 // Ports, flow/leaks, turn legality + named denials, sluice, ranks,
 // and the three seeded depth systems proven binding by ablation:
 // each rule, switched on, changes the outcome of the same stones.
@@ -10,17 +10,27 @@ function check(name, cond, extra) {
   else { failed++; console.error('  FAIL ' + name + (extra !== undefined ? ' — ' + extra : '')); }
 }
 
-check('version is 0.3.0', P.VERSION === '0.3.0', P.VERSION);
-check('twelve baths at M3', P.LEVELS.length === 12);
+check('version is 0.4.0', P.VERSION === '0.4.0', P.VERSION);
+check('twelve baths at M4', P.LEVELS.length === 12);
 check('sawtooth pacing: rest beat VIII, climax XII',
   P.LEVELS[7].par < P.LEVELS[6].par && P.LEVELS[7].par < P.LEVELS[8].par
-  && P.LEVELS[9].par < P.LEVELS[8].par && P.LEVELS[9].par < P.LEVELS[10].par
+  && P.LEVELS[10].par < P.LEVELS[9].par && P.LEVELS[10].par < P.LEVELS[11].par
   && P.LEVELS[11].par === Math.max(...P.LEVELS.map((l) => l.par)));
-check('bath XII is the widest hall, three basins, two tees and a cross',
+check('bath XII is the widest hall, two basins, two tees and a cross',
   P.LEVELS[11].w === 8
-  && P.LEVELS[11].tiles.filter((t) => t.type === 'basin').length === 3
+  && P.LEVELS[11].tiles.filter((t) => t.type === 'basin').length === 2
   && P.LEVELS[11].tiles.filter((t) => t.type === 'tee').length === 2
   && P.LEVELS[11].tiles.some((t) => t.type === 'cross' && t.fixed));
+check('depth systems bind VII-XII, taught alone then combined',
+  P.LEVELS.slice(0, 6).every((l) => l.rules.pressure === null
+    && l.rules.sediment === null && !l.rules.overflow)
+  && P.LEVELS[6].rules.overflow && P.LEVELS[6].rules.pressure === null
+  && P.LEVELS[7].rules.sediment === 2 && !P.LEVELS[7].rules.overflow
+  && P.LEVELS[8].rules.pressure === 8 && P.LEVELS[8].rules.sediment === null
+  && P.LEVELS[9].rules.overflow && P.LEVELS[9].rules.sediment === 2
+  && P.LEVELS[10].rules.pressure === 8 && P.LEVELS[10].rules.sediment === 2
+  && P.LEVELS[11].rules.pressure === 8 && P.LEVELS[11].rules.sediment === 2
+  && P.LEVELS[11].rules.overflow);
 check('bath IV is the long arcade (7 wide, decoy grates)',
   P.LEVELS[3].w === 7 && P.LEVELS[3].tiles.filter((t) => t.type === 'cap').length >= 3);
 check('bath V has two tees and three basins',
@@ -49,8 +59,6 @@ for (const lv of P.LEVELS) {
   check(`bath ${lv.n} rotatable stones <= 8`,
     lv.tiles.filter((t) => !t.fixed && t.type !== 'basin').length <= 8);
   check(`bath ${lv.n} budget is par+3`, lv.budget === lv.par + 3);
-  check(`bath ${lv.n} binds no depth system yet`,
-    lv.rules.pressure === null && lv.rules.sediment === null && !lv.rules.overflow);
   const solved = P.createState(lv);
   solved.rots = lv.tiles.map((t) => t.sol);
   check(`bath ${lv.n} recorded solution wins`, P.evaluate(solved).win);
@@ -208,6 +216,47 @@ for (const lv of P.LEVELS) {
     !res.ok && /floods/.test(res.message) && /test tee/.test(res.message), res.message);
   const drained = P.createState(mk(true, true));
   check('overflow on: stray port into a drain wins', P.evaluate(drained).win);
+}
+
+// ---- M4: the bound systems bite in their own baths ----
+{
+  const play = (lv, line) => {
+    const st = P.createState(lv);
+    for (const [x, y, d] of line) P.turn(st, x, y, d);
+    return st;
+  };
+  // VII overflow: the tempting clean split fills both basins with
+  // no leaks — and floods. The sluice names the flooding tee.
+  const vii = play(P.LEVELS[6], [[0, 3, -1], [2, 3, -1], [3, 3, -1], [2, 1, -1]]);
+  const evVii = P.evaluate(vii);
+  check('bath VII tempting split fills clean but floods',
+    !evVii.win && evVii.leaks.length === 0 && evVii.floods.length === 1
+    && evVii.basins.every((b) => b.status === 'filled'), JSON.stringify(evVii.floods));
+  check('bath VII flood is named at the sluice',
+    /floods/.test(P.openSluice(vii).message));
+  // IX pressure: the long oil run reaches both basins too weak.
+  const ix = play(P.LEVELS[8], [[0, 3, -1], [1, 3, -1], [1, 2, -1], [5, 2, -1]]);
+  const evIx = P.evaluate(ix);
+  check('bath IX long route reaches too weak, no leaks',
+    !evIx.win && evIx.leaks.length === 0
+    && evIx.basins.every((b) => b.status === 'weak'), JSON.stringify(evIx.basins));
+  check('bath IX weakness is named at the sluice',
+    /too weak/.test(P.openSluice(ix).message));
+  // VIII sediment: two turns silt the spring stone fast in-bath.
+  const viii = P.createState(P.LEVELS[7]);
+  P.turn(viii, 0, 1, 1);
+  const siltTurn = P.turn(viii, 0, 1, 1);
+  check('bath VIII second turn silts fast', siltTurn.ok && siltTurn.silted, siltTurn.message);
+  const locked = P.turn(viii, 0, 1, -1);
+  check('bath VIII silted stone refuses by name, free',
+    !locked.ok && /silted up/.test(locked.message) && viii.turnsUsed === 2, locked.message);
+  // XII: the clean-looking split floods under all three rules.
+  const xii = play(P.LEVELS[11],
+    [[0, 3, -1], [2, 3, -1], [3, 3, -1], [4, 3, -1]]);
+  const evXii = P.evaluate(xii);
+  check('bath XII clean split floods both tees',
+    !evXii.win && evXii.leaks.length === 0 && evXii.floods.length === 2
+    && evXii.basins.every((b) => b.status === 'filled'), JSON.stringify(evXii.floods));
 }
 
 // determinism: same turns, same state, no hidden randomness

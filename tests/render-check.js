@@ -1,4 +1,4 @@
-// The Bathkeeper's Aqueduct v0.3.0 — headless render check.
+// The Bathkeeper's Aqueduct v0.4.0 — headless render check.
 // Menu over the live bathhouse, baths start, the hook reports
 // version/state, a sluice clear works through the hook and the
 // keyboard, denials name themselves, pause/mute/settings/howto wire
@@ -26,13 +26,14 @@ try {
   await game.goto('?unlock=1');
   const { page } = game;
   let s = await page.evaluate(() => window.__bathkeeper.state());
-  check('hook reports version 0.3.0', s.version === '0.3.0', s.version);
+  check('hook reports version 0.4.0', s.version === '0.4.0', s.version);
   check('menu is the first screen', s.screen === 'menu', s.screen);
   check('menu title visible', await page.locator('#menu-title').isVisible());
   check('menu panel not clipped at 1280x720', await noClip(page, '#menu-panel'));
   check('twelve bath cards offered', await page.locator('.bath-card').count() === 12);
-  check('sealed system chips shown in menu',
-    (await page.locator('#menu-systems .system-chip').count()) === 3);
+  check('unsealed system chips shown in menu',
+    (await page.locator('#menu-systems .system-chip').count()) === 3
+    && /Overflow drain/.test(await page.locator('#menu-systems').innerText()));
   await game.shot(path.join(SHOTS, 'menu-1280x720.png'));
 
   // howto + settings from the menu
@@ -66,8 +67,9 @@ try {
   check('plaque not clipped', await noClip(page, '#plaque'));
   check('droplet pips match budget',
     await page.locator('#turn-pips .turn-pip').count() === s.budget);
-  check('sealed chips on plaque',
-    (await page.locator('#systems .system-chip').count()) === 3);
+  check('sealed chips on bath I plaque',
+    (await page.locator('#systems .system-chip').count()) === 3
+    && /Sealed rule/.test(await page.locator('#systems').innerText()));
   await game.shot(path.join(SHOTS, 'bath1-1280x720.png'));
 
   // sluice too early: named failure, still playing
@@ -195,20 +197,25 @@ try {
   await page.evaluate(() => window.__bathkeeper.startLevel(12));
   await page.waitForTimeout(700);
   s = await page.evaluate(() => window.__bathkeeper.state());
-  check('bath 12 starts in the basilica, three basins',
-    s.level === 12 && s.hall === 'The Basilica Thermarum' && s.basins.length === 3,
+  check('bath 12 starts in the basilica, two basins, all rules bound',
+    s.level === 12 && s.hall === 'The Basilica Thermarum' && s.basins.length === 2
+    && s.rules.pressure === 8 && s.rules.sediment === 2 && s.rules.overflow === true,
     JSON.stringify(s));
+  check('bath 12 plaque names all three bound rules',
+    /Pressure/.test(await page.locator('#systems').innerText())
+    && /Sediment/.test(await page.locator('#systems').innerText())
+    && /Overflow drain/.test(await page.locator('#systems').innerText()));
   await game.shot(path.join(SHOTS, 'bath12-1280x720.png'));
-  const line12 = [[1, 2, 1], [1, 2, 1], [2, 2, 1], [2, 3, 1], [2, 3, 1], [3, 3, 1],
-    [4, 3, -1], [5, 4, 1], [5, 4, 1], [6, 3, -1], [6, 2, 1], [6, 2, 1]];
+  const line12 = [[0, 3, -1], [1, 3, 1], [1, 3, 1], [2, 3, -1], [3, 3, -1],
+    [4, 3, -1], [5, 3, 1], [5, 3, 1], [1, 4, -1], [5, 4, 1], [5, 4, 1]];
   for (const [x, y, d] of line12) {
     res = await page.evaluate(([tx, ty, td]) => window.__bathkeeper.turn(tx, ty, td), [x, y, d]);
     if (!res.ok) check(`bath12 turn (${x},${y}) accepted`, false, res.message);
     await page.waitForTimeout(450);
   }
   s = await page.evaluate(() => window.__bathkeeper.state());
-  check('bath 12 solution line at par, basins filled, no leaks',
-    s.turnsUsed === s.par && s.leaks === 0 && s.basins.every((b) => b === 'filled'),
+  check('bath 12 solution line at par, basins filled, no leaks or floods',
+    s.turnsUsed === s.par && s.leaks === 0 && s.floods === 0 && s.basins.every((b) => b === 'filled'),
     JSON.stringify(s));
   await game.shot(path.join(SHOTS, 'bath12-flowing-1280x720.png'));
   res = await page.evaluate(() => window.__bathkeeper.sluice());
@@ -220,6 +227,46 @@ try {
     s.screen === 'win' && !(await page.locator('#btn-next').isVisible()), s.screen);
   await page.click('#btn-replay');
   await page.waitForTimeout(650);
+
+  // M4 depth systems through the hook: flood, weakness, silt
+  await page.evaluate(() => window.__bathkeeper.startLevel(7));
+  await page.waitForTimeout(650);
+  check('bath 7 plaque names the overflow drain',
+    /Overflow drain/.test(await page.locator('#systems').innerText()));
+  for (const [x, y, d] of [[0, 3, -1], [2, 3, -1], [3, 3, -1], [2, 1, -1]]) {
+    await page.evaluate(([tx, ty, td]) => window.__bathkeeper.turn(tx, ty, td), [x, y, d]);
+    await page.waitForTimeout(450);
+  }
+  s = await page.evaluate(() => window.__bathkeeper.state());
+  check('bath 7 tempting split floods with no leaks',
+    s.floods === 1 && s.leaks === 0 && s.basins.every((b) => b === 'filled'),
+    JSON.stringify(s));
+  await game.shot(path.join(SHOTS, 'bath7-flood-1280x720.png'));
+  res = await page.evaluate(() => window.__bathkeeper.sluice());
+  check('bath 7 sluice names the flood', !res.ok && /floods/.test(res.message), res.message);
+  await page.evaluate(() => window.__bathkeeper.startLevel(9));
+  await page.waitForTimeout(650);
+  for (const [x, y, d] of [[0, 3, -1], [1, 3, -1], [1, 2, -1], [5, 2, -1]]) {
+    await page.evaluate(([tx, ty, td]) => window.__bathkeeper.turn(tx, ty, td), [x, y, d]);
+    await page.waitForTimeout(450);
+  }
+  s = await page.evaluate(() => window.__bathkeeper.state());
+  check('bath 9 long route basins weak under pressure',
+    s.leaks === 0 && s.basins.every((b) => b === 'weak'), JSON.stringify(s));
+  await game.shot(path.join(SHOTS, 'bath9-weak-1280x720.png'));
+  res = await page.evaluate(() => window.__bathkeeper.sluice());
+  check('bath 9 sluice names the weakness', !res.ok && /too weak/.test(res.message), res.message);
+  await page.evaluate(() => window.__bathkeeper.startLevel(8));
+  await page.waitForTimeout(650);
+  await page.evaluate(() => window.__bathkeeper.turn(0, 1, 1));
+  await page.waitForTimeout(450);
+  res = await page.evaluate(() => window.__bathkeeper.turn(0, 1, 1));
+  check('bath 8 second turn silts fast', res.ok && res.silted === true, res.message);
+  await page.waitForTimeout(450);
+  res = await page.evaluate(() => window.__bathkeeper.turn(0, 1, -1));
+  check('bath 8 silted stone refuses by name',
+    !res.ok && /silted up/.test(res.message), res.message);
+  await game.shot(path.join(SHOTS, 'bath8-silted-1280x720.png'));
 
   // size sweep: ultrawide + portrait, menu and play, no clipping
   await page.setViewportSize({ width: 2560, height: 1080 });
