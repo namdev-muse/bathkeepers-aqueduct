@@ -1,9 +1,9 @@
-// The Bathkeeper's Aqueduct v0.2.0 — Roman thermae at dusk.
+// The Bathkeeper's Aqueduct v0.3.0 — Roman thermae at dusk.
 // Turn the carved channel stones, carry the spring to every basin
 // with no leaks, then open the sluice. The sim lives in physics.js;
 // this file is the bathhouse: stone, bronze, mosaic and steam.
 import * as THREE from 'three';
-import * as P from './physics.js?v=0.2.0';
+import * as P from './physics.js?v=0.3.0';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -145,6 +145,45 @@ const HALL_LIGHT = {
     fog: 0xd98f5e, hemiSky: 0xf0c8d8, hemiGround: 0x44304e, hemi: 0.82,
     sun: 0xffa878, sunI: 2.3, sunPos: [-9, 9, 5],
     fill: 0x8a9ad8, fillI: 0.55, brazier: 20, exposure: 1.13,
+  },
+  // second half: sudatorium steam-red, apodyterium pale rest,
+  // unctorium oil-gold, sphaeristerium green dusk, exedra rose,
+  // basilica deep imperial twilight with the braziers highest.
+  'The Sudatorium': {
+    sky: ['#331e38', '#7c3a4e', '#cf6a44', '#f0a868', '#d98a58'],
+    fog: 0xd98a58, hemiSky: 0xffd0a0, hemiGround: 0x4e2e42, hemi: 0.78,
+    sun: 0xff9450, sunI: 2.5, sunPos: [-10, 7, 4],
+    fill: 0x7fb8a8, fillI: 0.4, brazier: 24, exposure: 1.15,
+  },
+  'The Apodyterium': {
+    sky: ['#3d3358', '#8a6280', '#df9a6a', '#f6c88c', '#e8b07c'],
+    fog: 0xe8b07c, hemiSky: 0xffe4c0, hemiGround: 0x554258, hemi: 0.92,
+    sun: 0xffc080, sunI: 2.2, sunPos: [-8, 12, 6],
+    fill: 0x9fc8d8, fillI: 0.6, brazier: 10, exposure: 1.1,
+  },
+  'The Unctorium': {
+    sky: ['#2e2448', '#7a4a5e', '#d98a4e', '#f4c078', '#e0a060'],
+    fog: 0xe0a060, hemiSky: 0xffdcb0, hemiGround: 0x4a3450, hemi: 0.84,
+    sun: 0xffb060, sunI: 2.45, sunPos: [-9, 10, 5],
+    fill: 0x86b8c0, fillI: 0.45, brazier: 18, exposure: 1.13,
+  },
+  'The Sphaeristerium': {
+    sky: ['#26334a', '#4e6a72', '#c98a5e', '#eebd8a', '#d9a878'],
+    fog: 0xd9a878, hemiSky: 0xdcead8, hemiGround: 0x3c4a44, hemi: 0.88,
+    sun: 0xffc490, sunI: 2.15, sunPos: [-8, 11, 6],
+    fill: 0x6fc4a8, fillI: 0.7, brazier: 12, exposure: 1.1,
+  },
+  'The Exedra': {
+    sky: ['#32224a', '#7c4a6e', '#d47a5e', '#f2b07c', '#e09a68'],
+    fog: 0xe09a68, hemiSky: 0xf4d4c8, hemiGround: 0x48324e, hemi: 0.83,
+    sun: 0xffa878, sunI: 2.35, sunPos: [-10, 9, 5],
+    fill: 0x92a4d8, fillI: 0.5, brazier: 20, exposure: 1.13,
+  },
+  'The Basilica Thermarum': {
+    sky: ['#241c42', '#5e3a66', '#c96a52', '#eda068', '#d98f5e'],
+    fog: 0xd98f5e, hemiSky: 0xf0d0b8, hemiGround: 0x3e2c4c, hemi: 0.8,
+    sun: 0xff9e5e, sunI: 2.55, sunPos: [-11, 8, 4],
+    fill: 0x7fa8cc, fillI: 0.5, brazier: 26, exposure: 1.14,
   },
 };
 function applyHall(level) {

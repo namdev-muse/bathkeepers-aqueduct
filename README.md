@@ -31,7 +31,7 @@ Rank is laurelled by turns to spare against par: **S** at par,
 **A** one over, **B** beyond. `R` surveys the bath again free,
 `P` pauses, `M` mutes.
 
-## The baths (v0.2.0)
+## The baths (v0.3.0)
 
 | Bath | Hall | Par | Budget |
 | --- | --- | --- | --- |
@@ -41,6 +41,12 @@ Rank is laurelled by turns to spare against par: **S** at par,
 | IV. The Long Arcade | The Laconicum | 8 | 11 |
 | V. Three Basins, Two Tees | The Natatio | 6 | 9 |
 | VI. The Palaestra Cross | The Palaestra | 7 | 10 |
+| VII. The Steam Split | The Sudatorium | 8 | 11 |
+| VIII. The Quiet Hour | The Apodyterium | 6 | 9 |
+| IX. Oil and Three Basins | The Unctorium | 10 | 13 |
+| X. The Ball Court Turns | The Sphaeristerium | 8 | 11 |
+| XI. The Exedra Cross | The Exedra | 11 | 14 |
+| XII. The Emperor's Bath | The Basilica Thermarum | 12 | 15 |
 
 Bath IV runs a long arcade past decoy grates that swallow
 cleanly but fill nothing; V chains two tees into three basins
@@ -50,6 +56,16 @@ and a drain — beside a blind drain that faces away and
 swallows nothing. Each deeper hall relights the thermae: the
 laconicum bakes amber, the natatio cools toward teal twilight,
 the palaestra goes violet with the braziers up.
+
+The second half runs a sawtooth: VII splits steam two ways in
+the sudatorium, VIII rests in the quiet apodyterium (its drain
+already mortared true), IX feeds three basins around the
+unctorium cross, X turns two tees against each other on the
+ball court, XI mortars a four-way cross in the exedra, and XII
+gathers every stone learned into the basilica thermarum — two
+tees, a grand cross, three basins, par 12. Escalation is by
+composition (splits, stray ports, cross arms, route length),
+not bigger numbers alone.
 
 Pars are certified by a BFS solver over stone rotations (tests
 only, never shipped to players). No-input, spam-one-stone and

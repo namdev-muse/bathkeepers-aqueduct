@@ -1,4 +1,4 @@
-/* The Bathkeeper's Aqueduct v0.2.0 — carved marble, bronze and
+/* The Bathkeeper's Aqueduct v0.3.0 — carved marble, bronze and
    mosaic UI kit, authored for the thermae. No stock panels. */
 :root {
   --marble: #f2e7d3;
@@ -141,7 +141,7 @@ kbd {
   padding: 18px; overflow-y: auto;
 }
 .tablet {
-  width: min(760px, 100%); text-align: center;
+  width: min(880px, 100%); text-align: center;
   background:
     linear-gradient(160deg, rgba(255,255,255,0.55), transparent 42%),
     repeating-linear-gradient(115deg, transparent 0 52px, rgba(154,106,47,0.07) 52px 53px, transparent 53px 108px),
@@ -150,7 +150,7 @@ kbd {
   outline: 1px solid rgba(61,43,26,0.55); outline-offset: 4px;
   border-radius: 8px 8px 20px 20px;
   box-shadow: 0 26px 60px rgba(20,8,4,0.55), inset 0 1px 0 #fff9;
-  padding: 22px 38px 24px;
+  padding: 18px 34px 18px;
   animation: tablet-in 0.45s cubic-bezier(0.2, 1.45, 0.4, 1);
 }
 .tablet.narrow { width: min(560px, 100%); }
@@ -163,18 +163,18 @@ kbd {
   background: var(--terracotta); border: 1.5px solid var(--bronze);
 }
 #menu-title {
-  font-size: clamp(38px, 6.2vw, 62px); line-height: 1.04; font-weight: 600;
+  font-size: clamp(34px, 4.6vw, 50px); line-height: 1.04; font-weight: 600;
   font-variant: small-caps; letter-spacing: 0.045em; color: #43301c;
   text-shadow: 0 1px 0 #fff9, 0 3px 10px rgba(154,106,47,0.35);
 }
-#menu-tag { margin: 10px 0 16px; font-size: 17.5px; font-style: italic; line-height: 1.45; color: var(--ink-soft); }
+#menu-tag { margin: 7px 0 12px; font-size: 17.5px; font-style: italic; line-height: 1.45; color: var(--ink-soft); }
 .tablet h2 { font-size: 32px; font-variant: small-caps; letter-spacing: 0.05em; margin-bottom: 12px; }
 .panel-note { font-size: 16.5px; line-height: 1.5; color: var(--ink-soft); margin-bottom: 18px; }
 
 /* mosaic-chip bath cards */
-#bath-cards { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin: 18px 0 2px; }
+#bath-cards { display: flex; gap: 9px; justify-content: center; flex-wrap: wrap; margin: 14px auto 2px; max-width: 730px; }
 .bath-card {
-  position: relative; width: 158px; padding: 10px 10px 9px; text-align: center;
+  position: relative; width: 172px; padding: 8px 10px 7px; text-align: center;
   color: var(--ink); border: 2px solid var(--bronze); border-radius: 10px;
   background:
     repeating-conic-gradient(from 45deg, rgba(31,122,114,0.16) 0 25%, rgba(179,84,46,0.13) 0 50%, rgba(201,151,63,0.15) 0 75%, rgba(242,231,211,0.2) 0 100%) 0 0 / 22px 22px,
@@ -185,7 +185,7 @@ kbd {
 .bath-card:hover:not(:disabled), .bath-card:focus-visible { transform: translateY(-4px) rotate(-0.6deg); filter: brightness(1.05); outline: none; }
 .bath-card:disabled { opacity: 0.55; cursor: default; filter: saturate(0.4); }
 .bath-card .card-num { font-size: 13px; letter-spacing: 0.3em; color: var(--ink-soft); }
-.bath-card .card-name { font-size: 17.5px; font-variant: small-caps; line-height: 1.15; margin: 4px 0 3px; min-height: 2.3em; display: grid; place-items: center; }
+.bath-card .card-name { font-size: 16.5px; font-variant: small-caps; line-height: 1.12; margin: 3px 0 2px; min-height: 2.24em; display: grid; place-items: center; }
 .bath-card .card-hall { font-size: 13px; font-style: italic; color: var(--ink-soft); }
 .bath-card .card-rank {
   position: absolute; top: -13px; right: -9px; width: 34px; height: 34px;
@@ -194,8 +194,8 @@ kbd {
   border: 2px solid #42591f; border-radius: 50%;
   box-shadow: 0 4px 10px rgba(43,24,8,0.4); transform: rotate(9deg);
 }
-#menu-systems { justify-content: center; margin-top: 16px; }
-.menu-row { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 20px; }
+#menu-systems { justify-content: center; margin-top: 12px; }
+.menu-row { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 14px; }
 .chip-btn {
   font-size: 16.5px; font-variant: small-caps; letter-spacing: 0.05em;
   padding: 9px 20px; color: var(--ink);
