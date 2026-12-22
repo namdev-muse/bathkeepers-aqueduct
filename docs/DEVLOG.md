@@ -1,5 +1,38 @@
 # Devlog — The Bathkeeper's Aqueduct
 
+## v0.4.0 — M4: the sealed rules unseal (2026-12-22)
+
+Pressure, sediment and the overflow drain bind baths VII-XII,
+each taught alone then combined: overflow VII The Steam Split
+(par 8), sediment VIII The Quiet Hour (par 6, rest beat),
+pressure IX The Long Oil Run (par 7), overflow+sediment X The
+Ball Court Turns (par 8), pressure+sediment XI The Exedra
+Cross (par 7, breather before the climax), all three XII The
+Emperor's Bath (par 11). Baths VII and IX-XII were redesigned
+around the rules: the old split-tee boards could never bind
+overflow (a tee feeding two basins has no stray port for a
+drain) and tree-shaped routes could never bind pressure (a
+basin's path length never varied). Now the tempting clean
+split fills every basin and floods at the sluice, the long
+route reaches the basins too weak, and twice-turned stones
+silt fast under a creeping crust.
+
+Solver ablation proves every binding: overflow off drops par
+8→4 on VII and X and 11→4 on XII; pressure off drops 7→4 on
+IX, 7→3 on XI, 11→6 on XII; sediment locks out
+clockwise-only play on VIII, X, XI and XII (no winning state
+is reachable turning one way within the silt limit), and
+fiddling a stone forth and back silts it fast short of its
+solution. Plaque chips name each bound rule with its measure
+(pressure in stones, sediment in turns); menu chips say where
+each rule first binds; readouts name weak basins, flooding
+tees and stones one turn from silting; a flooding tee sprays
+where it stands.
+
+Next: M5 PEAK graphics/menu max-out and the visual scorecard
+(no category below 2, average at least 2.5), then the finale
+release gate.
+
 ## v0.3.0 — M3: twelve baths, sawtooth second half (2026-12-22)
 
 The full twelve baths are in. The second half paces as a
