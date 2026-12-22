@@ -1,5 +1,34 @@
 # Devlog — The Bathkeeper's Aqueduct
 
+## v0.3.0 — M3: twelve baths, sawtooth second half (2026-12-22)
+
+The full twelve baths are in. The second half paces as a
+sawtooth: VII The Steam Split (sudatorium, par 8, two tees, the
+far plunge by the long way round), VIII The Quiet Hour
+(apodyterium, par 6 — a rest beat whose mortared drain already
+faces the tee, teaching reading before turning), IX Oil and
+Three Basins (unctorium, par 10, three basins around a mortared
+cross), X The Ball Court Turns (sphaeristerium, par 8, two tees
+facing opposite ways), XI The Exedra Cross (par 11, a four-way
+mortared cross with all the work around it), XII The Emperor's
+Bath (basilica thermarum, par 12, the widest hall: two tees, a
+grand cross, three basins). Escalation is composition — split
+count, stray ports, cross arms, route length — not bigger
+numbers. Every par is BFS-solver-certified; no-input,
+spam-one-stone and seeded random bots fail all twelve baths
+(random 0.00% of 4000 trials each). Scrambles keep mixing
+clockwise and counter-clockwise needs, and half-turn stones
+start opposite their solution so no one-direction habit clears.
+
+Each new hall relights the thermae (sudatorium steam-red,
+apodyterium pale, unctorium oil-gold, sphaeristerium green
+dusk, exedra rose, basilica deep twilight with braziers
+highest). The menu tablet widens and compacts to carry twelve
+mosaic bath cards in three rows at 1280x720 without scrolling.
+
+Next: M4 unseals pressure, sediment and the overflow drain
+into the deeper baths, each taught alone, then combined.
+
 ## v0.2.0 — M2: six baths, relit halls (2026-12-22)
 
 Baths IV-VI join the thermae. IV The Long Arcade (laconicum,
